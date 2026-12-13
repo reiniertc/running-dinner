@@ -1,3 +1,5 @@
+# Portainer: Stacks → Add stack → Repository → https://github.com/reiniertc/running-dinner
+# Zet bij "Environment variables" RD_DATA_PATH op een vaste map, bijv. /volume1/docker-data/running-dinner
 services:
   running-dinner:
     build: .
@@ -5,10 +7,10 @@ services:
     container_name: running-dinner
     restart: unless-stopped
     ports:
-      - "8087:80"
+      - "${RD_PORT:-8087}:80"
     environment:
       - TZ=Europe/Amsterdam
       # Optioneel: proxies waarvan X-Forwarded-For vertrouwd wordt (standaard alle privé-netwerken)
       # - RD_TRUSTED_PROXIES=127.0.0.1,172.16.0.0/12
     volumes:
-      - ./data:/var/www/data
+      - ${RD_DATA_PATH:-./data}:/var/www/data

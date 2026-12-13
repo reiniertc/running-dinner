@@ -23,7 +23,16 @@ docker logs running-dinner        # toont de installatiecode
 
 Open `http://<host>:8087/admin.php`, vul de installatiecode en de instellingen in. Daarna toont **Instellingen** de link voor deelnemers (`/?e=…&t=…`).
 
-**Portainer:** Stacks → Add stack → Repository → deze repo, compose path `docker-compose.yml`. Pas eventueel het volume aan naar een vaste map, bijv. `/volume1/docker-data/running-dinner:/var/www/data`.
+**Portainer:** Stacks → Add stack → Repository:
+
+| Veld | Waarde |
+|---|---|
+| Repository URL | `https://github.com/reiniertc/running-dinner` |
+| Repository reference | `refs/heads/main` |
+| Compose path | `docker-compose.yml` |
+| Environment variables | `RD_DATA_PATH` = vaste map voor de data (bijv. `/volume1/docker-data/running-dinner`), optioneel `RD_PORT` (standaard 8087) |
+
+De installatiecode staat daarna in Containers → running-dinner → Logs. Updates: stack → *Pull and redeploy* (met *Re-pull image and redeploy*).
 
 **Achter een reverse proxy** (Synology, nginx, Traefik): zet HTTPS op de proxy en stuur door naar poort 8087. `X-Forwarded-For` wordt standaard vertrouwd vanaf privé-netwerken; beperk dat met `RD_TRUSTED_PROXIES` (komma-gescheiden IP's/CIDR's).
 

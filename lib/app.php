@@ -400,6 +400,14 @@ function deadline_label(): string
     return $days[(int)$d->format('w')] . ' ' . $d->format('j') . ' ' . $months[(int)$d->format('n')] . ' ' . $d->format('Y') . ' om ' . $d->format('H:i') . ' uur';
 }
 
+function join_streets(array $streets): string
+{
+    $streets = array_values($streets);
+    if (count($streets) <= 1) return $streets[0] ?? 'de buurt';
+    $last = array_pop($streets);
+    return implode(', ', $streets) . ' en ' . $last;
+}
+
 function addr(array $r): string
 {
     return $r['street'] . ' ' . $r['number'];

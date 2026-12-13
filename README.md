@@ -6,13 +6,14 @@ PHP 8.4 + SQLite in één Docker-container. Geen externe diensten, geen JavaScri
 
 ## Functies
 
-- Inschrijven met twee namen, straat (keuzelijst), huisnummer, dieetwensen en mobiel per persoon, voorkeursgang, opmerkingen
+- Landingspagina met hero (achtergrondafbeelding in een organisch kader), uitleg, straten, aftelklok tot de deadline, programma en onderaan het inschrijfformulier
+- Inschrijven met straat (keuzelijst), huisnummer, dieetwensen en mobiel per persoon, voorkeursgang, opmerkingen
 - Wijzigen of afmelden via de organisatie (geen persoonlijke links in omloop)
 - Instelbaar programma: onderdelen toevoegen met naam en tijd, elk "aan tafels" (verdeeld over kookduo's) of "gezamenlijk" (één adres: verzorgd door een kookduo of op een vaste locatie)
 - Verdeling: elk kookduo verzorgt één onderdeel, partners als gast aan verschillende tafels, zo min mogelijk herhaalde ontmoetingen (simulated annealing, toont het theoretische minimum)
 - Optioneel: programma tonen, voorkeur opgeven voor het te verzorgen onderdeel
 - App-berichten per ronde met verzendtijd, kokbriefjes met anonieme dieetwensen, CSV-export
-- Installatiewizard en instellingenpagina: organisatoren, programma, straten, introductietekst, achtergrondafbeelding (formulier semi-transparant erover)
+- Installatiewizard en instellingenpagina: organisatoren, programma, straten, introductietekst, achtergrondafbeelding
 
 ## Installatie
 

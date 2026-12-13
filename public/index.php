@@ -137,7 +137,7 @@ textarea{min-height:110px;resize:vertical}
 .hp{position:absolute;left:-9999px}
 footer{text-align:center;color:var(--mut);padding:36px 20px 50px;font-size:.95rem}
 @media(max-width:860px){.when{grid-template-columns:1fr}.hero{padding:70px 0 130px;min-height:0}.hero.photo{background:linear-gradient(180deg,rgba(18,34,72,.72),rgba(18,34,72,.5)),url('bg.php') center/cover no-repeat}.features{grid-template-columns:1fr}.formcard{padding:26px 20px}}
-@media(max-width:560px){.grid2,.grid3{grid-template-columns:1fr}.countdown{gap:8px}.step{grid-template-columns:64px 1fr;padding:14px 16px}}
+@media(max-width:560px){.grid2,.grid3{grid-template-columns:1fr}.wrap{padding:0 18px}section{padding:48px 0}.when{gap:8px}.title{margin-bottom:14px}.countdown{gap:6px}.countdown div{padding:12px 2px 10px;border-radius:12px}.countdown b{font-size:1.7rem}.countdown span{font-size:.72rem}.step{grid-template-columns:58px 1fr;gap:12px;padding:14px 16px}.formcard{padding:22px 16px;border-radius:20px}.submit .btn{width:100%;justify-content:center}.features{gap:16px;margin-top:28px}.feature{padding:24px 20px}}
 CSS;
 
 ob_start();
@@ -230,23 +230,23 @@ ob_start();
             <option value="">Kies je straat…</option>
             <?php foreach ($streets as $st): ?><option value="<?= h($st) ?>"<?= $values['street'] === $st ? ' selected' : '' ?>><?= h($st) ?></option><?php endforeach; ?>
           </select></div>
-        <div><label for="number">Huisnummer</label><input type="text" id="number" name="number" maxlength="12" required value="<?= h($values['number']) ?>"<?= $dis ?>></div>
+        <div><label for="number">Huisnummer</label><input type="text" id="number" name="number" maxlength="12" required autocomplete="off" enterkeyhint="next" value="<?= h($values['number']) ?>"<?= $dis ?>></div>
       </div>
 
       <h3>Wie zijn jullie?</h3>
       <p class="hint">Gebruik de namen waarmee de buren jullie kennen; die staan op de avond in de appgroep.</p>
       <div class="grid2">
-        <div><label for="name1">Naam deelnemer 1</label><input type="text" id="name1" name="name1" maxlength="60" required value="<?= h($values['name1']) ?>"<?= $dis ?>></div>
-        <div><label for="name2">Naam deelnemer 2</label><input type="text" id="name2" name="name2" maxlength="60" required value="<?= h($values['name2']) ?>"<?= $dis ?>></div>
-        <div><label for="phone1">Mobiel deelnemer 1 <span class="hint">(voor de appgroep)</span></label><input type="tel" id="phone1" name="phone1" maxlength="20" value="<?= h($values['phone1']) ?>"<?= $dis ?>></div>
-        <div><label for="phone2">Mobiel deelnemer 2 <span class="hint">(voor de appgroep)</span></label><input type="tel" id="phone2" name="phone2" maxlength="20" value="<?= h($values['phone2']) ?>"<?= $dis ?>></div>
+        <div><label for="name1">Naam deelnemer 1</label><input type="text" id="name1" name="name1" maxlength="60" required autocomplete="name" autocapitalize="words" enterkeyhint="next" value="<?= h($values['name1']) ?>"<?= $dis ?>></div>
+        <div><label for="name2">Naam deelnemer 2</label><input type="text" id="name2" name="name2" maxlength="60" required autocomplete="off" autocapitalize="words" enterkeyhint="next" value="<?= h($values['name2']) ?>"<?= $dis ?>></div>
+        <div><label for="phone1">Mobiel deelnemer 1 <span class="hint">(voor de appgroep)</span></label><input type="tel" id="phone1" name="phone1" maxlength="20" inputmode="tel" autocomplete="tel" enterkeyhint="next" value="<?= h($values['phone1']) ?>"<?= $dis ?>></div>
+        <div><label for="phone2">Mobiel deelnemer 2 <span class="hint">(voor de appgroep)</span></label><input type="tel" id="phone2" name="phone2" maxlength="20" inputmode="tel" autocomplete="off" enterkeyhint="next" value="<?= h($values['phone2']) ?>"<?= $dis ?>></div>
       </div>
 
       <h3>Eten en wensen</h3>
       <p class="hint">Dieetwensen per persoon: jullie zitten als gast aan verschillende tafels. De koks zien alleen de wensen, niet van wie ze zijn.</p>
       <div class="grid2">
-        <div><label for="diet1">Dieetwensen deelnemer 1</label><input type="text" id="diet1" name="diet1" maxlength="300" placeholder="bijv. vegetarisch, geen noten" value="<?= h($values['diet1']) ?>"<?= $dis ?>></div>
-        <div><label for="diet2">Dieetwensen deelnemer 2</label><input type="text" id="diet2" name="diet2" maxlength="300" value="<?= h($values['diet2']) ?>"<?= $dis ?>></div>
+        <div><label for="diet1">Dieetwensen deelnemer 1</label><input type="text" id="diet1" name="diet1" maxlength="300" enterkeyhint="next" placeholder="bijv. vegetarisch, geen noten" value="<?= h($values['diet1']) ?>"<?= $dis ?>></div>
+        <div><label for="diet2">Dieetwensen deelnemer 2</label><input type="text" id="diet2" name="diet2" maxlength="300" enterkeyhint="next" value="<?= h($values['diet2']) ?>"<?= $dis ?>></div>
       </div>
       <?php if (cfg('course_pref')): ?>
         <label for="course_pref">Voorkeur voor wat jullie verzorgen <span class="hint">(we houden er rekening mee waar het kan)</span></label>

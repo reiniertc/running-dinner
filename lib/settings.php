@@ -142,15 +142,36 @@ function settings_form(array $s, bool $install, string $action, string $nonce): 
     $prog = array_values($s['program']);
     foreach ($prog as $i => $it) $o .= $row($i, $it);
     $o .= '</div><template id="prog-tpl">' . $row('__i__', ['mode' => 'tafels']) . '</template>'
-        . '<p><button type="button" class="small sec" id="prog-add" data-next="' . count($prog) . '">+ Onderdeel toevoegen</button></p>'
+        . '<p><button type="button" class="small sec add-row" data-tpl="prog-tpl" data-target="prog-rows" data-next="' . count($prog) . '">+ Onderdeel toevoegen</button></p>'
         . '<div class="row"><div><label>Einde van de avond</label><input type="time" name="end_time" required value="' . $v('end_time') . '"></div></div>'
         . '<label><input type="checkbox" name="show_program" value="1"' . ($s['show_program'] ? ' checked' : '') . '> <span class="hint">Programma tonen op de inschrijfpagina</span></label>'
         . '<label><input type="checkbox" name="course_pref" value="1"' . ($s['course_pref'] ? ' checked' : '') . '> <span class="hint">Deelnemers kunnen een voorkeur opgeven voor het onderdeel dat ze verzorgen</span></label>'
         . '<label><input type="checkbox" name="split_partners" value="1"' . ($s['split_partners'] ? ' checked' : '') . '> <span class="hint">Partners als gast steeds aan verschillende tafels</span></label>'
+        . '</fieldset>';
+
+    // uitlegblokken
+    $frow = function ($i, array $f): string {
+        $opts = '';
+        foreach (FEATURE_ICONS as $k => $l) $opts .= '<option value="' . $k . '"' . (($f['icon'] ?? 'wat') === $k ? ' selected' : '') . '>' . h($l) . '</option>';
+        return '<div class="prog-row card"><div class="row">'
+            . '<div><label>Titel</label><input type="text" name="features[' . $i . '][title]" maxlength="40" value="' . h((string)($f['title'] ?? '')) . '"></div>'
+            . '<div><label>Icoon</label><select name="features[' . $i . '][icon]">' . $opts . '</select></div>'
+            . '</div><label>Tekst</label><textarea name="features[' . $i . '][text]" maxlength="600" rows="3">' . h((string)($f['text'] ?? '')) . '</textarea>'
+            . '<label class="hint"><input type="checkbox" name="features[' . $i . '][remove]" value="1"> verwijderen</label></div>';
+    };
+    $o .= '<fieldset><legend>Uitlegblokken op de inschrijfpagina</legend>'
+        . '<p class="hint">In kop, teksten en titels kun je {straten}, {max} (max. aan tafel) en {rondes} (aantal tafelrondes) gebruiken. Zonder kop en blokken is de sectie verborgen.</p>'
+        . '<label>Kop van de sectie</label><input type="text" name="features_title" maxlength="80" value="' . $v('features_title') . '">'
+        . '<label>Inleidende tekst</label><textarea name="features_lead" maxlength="600" rows="2">' . $v('features_lead') . '</textarea>'
+        . '<div id="feat-rows">';
+    $feats = array_values($s['features']);
+    foreach ($feats as $i => $f) $o .= $frow($i, $f);
+    $o .= '</div><template id="feat-tpl">' . $frow('__i__', ['icon' => 'info']) . '</template>'
+        . '<p><button type="button" class="small sec add-row" data-tpl="feat-tpl" data-target="feat-rows" data-next="' . count($feats) . '">+ Blok toevoegen</button></p>'
         . '</fieldset>'
-        . '<script nonce="' . h($nonce) . '">document.getElementById("prog-add").addEventListener("click",function(){var b=this,n=+b.dataset.next;'
-        . 'var t=document.getElementById("prog-tpl").innerHTML.split("__i__").join(String(n));'
-        . 'document.getElementById("prog-rows").insertAdjacentHTML("beforeend",t);b.dataset.next=n+1;});</script>';
+        . '<script nonce="' . h($nonce) . '">document.querySelectorAll(".add-row").forEach(function(b){b.addEventListener("click",function(){var n=+b.dataset.next;'
+        . 'var t=document.getElementById(b.dataset.tpl).innerHTML.split("__i__").join(String(n));'
+        . 'document.getElementById(b.dataset.target).insertAdjacentHTML("beforeend",t);b.dataset.next=n+1;});});</script>';
 
     $o .= '<fieldset><legend>Achtergrondafbeelding</legend><p class="hint">JPEG of PNG, max. 5 MB. Locatie- en cameragegevens worden verwijderd.</p>'
         . '<input type="file" name="background" accept="image/jpeg,image/png">'
@@ -185,6 +206,18 @@ function settings_apply(array $in, array $files, array $cur, bool $install): arr
     $s['contact'] = $txt('contact', 200);
     $s['intro'] = mb_substr(trim((string)($in['intro'] ?? '')), 0, 2000);
     $s['show_program'] = !empty($in['show_program']);
+    $s['features_title'] = $txt('features_title', 80);
+    $s['features_lead'] = mb_substr(trim((string)($in['features_lead'] ?? '')), 0, 600);
+    $feats = [];
+    foreach ((array)($in['features'] ?? []) as $row) {
+        if (!is_array($row) || !empty($row['remove'])) continue;
+        $ft = mb_substr(trim((string)($row['title'] ?? '')), 0, 40);
+        $fx = mb_substr(trim((string)($row['text'] ?? '')), 0, 600);
+        if ($ft === '' && $fx === '') continue;
+        $feats[] = ['icon' => array_key_exists((string)($row['icon'] ?? ''), FEATURE_ICONS) ? (string)$row['icon'] : 'info', 'title' => $ft, 'text' => $fx];
+    }
+    if (count($feats) > 9) $err[] = 'Maximaal 9 uitlegblokken.';
+    $s['features'] = $feats;
     $s['course_pref'] = !empty($in['course_pref']);
     $s['split_partners'] = !empty($in['split_partners']);
 

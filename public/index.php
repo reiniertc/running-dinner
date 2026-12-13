@@ -68,6 +68,10 @@ $icon = [
     'wie'     => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm8 0a3 3 0 1 1 0-6 3 3 0 0 1 0 6ZM1.5 19c0-3.3 2.9-5.5 6.5-5.5s6.5 2.2 6.5 5.5v1h-13v-1Zm14.2 1v-1c0-1.7-.6-3.1-1.6-4.2.6-.2 1.2-.3 1.9-.3 3 0 5.5 1.8 5.5 4.5v1h-5.8Z"/></svg>',
     'hoe'     => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v8a2 2 0 0 1-1.5 1.9V22h-2V11.9A2 2 0 0 1 2 10V2h1.3v6h1.2V2h1.2v6h1.2V2H7Zm5 3.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9Zm5.5-3.5c1.9 0 3.5 2.5 3.5 6 0 1.7-.9 3-2 3.6V22h-2V2.1l.5-.1Z"/></svg>',
     'tijd'    => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 10.4 3.6 2.1-1 1.7L11 13.5V6h2v6.4Z"/></svg>',
+    'glas'    => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12l-.6 6.4A5.4 5.4 0 0 1 13 13.2V20h4v2H7v-2h4v-6.8a5.4 5.4 0 0 1-4.4-4.8L6 2Zm2.2 2 .3 3h7l.3-3H8.2Z"/></svg>',
+    'huis'    => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 11h3v10h5v-6h4v6h5V11h3L12 3Z"/></svg>',
+    'hart'    => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.3 3 4.5 6.7 4.5c2.1 0 3.6 1.2 4.3 2.5.7-1.3 2.2-2.5 4.3-2.5 3.7 0 5.8 3.8 4.3 7.2C19.5 16.4 12 21 12 21Z"/></svg>',
+    'info'    => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-6h2v6Zm0-8h-2V7h2v2Z"/></svg>',
     'pijl'    => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4h2v12.2l5.3-5.3 1.4 1.4L12 20l-7.7-7.7 1.4-1.4 5.3 5.3V4Z"/></svg>',
 ];
 
@@ -78,26 +82,26 @@ body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 system-ui,-ap
 h1,h2,h3{font-family:ui-rounded,"SF Pro Rounded","Varela Round","Nunito",system-ui,sans-serif;margin:0}
 .wrap{max-width:1140px;margin:0 auto;padding:0 28px;position:relative;z-index:1}
 /* hero */
-.hero{position:relative;background:linear-gradient(120deg,#69b9e3 0%,#63c4b4 45%,#5cc77a 100%);color:#fff;padding:90px 0 150px;overflow:hidden}
-.hero .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:center}
+.hero{position:relative;background:linear-gradient(120deg,#69b9e3 0%,#63c4b4 45%,#5cc77a 100%);color:#fff;padding:110px 0 170px;overflow:hidden;min-height:72vh;display:flex;align-items:center}
+.hero.photo{background:linear-gradient(100deg,rgba(18,34,72,.78) 0%,rgba(18,34,72,.52) 45%,rgba(18,34,72,.12) 100%),url('bg.php') center/cover no-repeat}
+.hero .wrap{width:100%}.hero .wrap>div{max-width:640px}
+.hero h1,.hero p.lead{text-shadow:0 2px 12px rgba(0,0,0,.25)}
 .hero h1{font-size:clamp(2.4rem,5vw,3.8rem);font-weight:400;letter-spacing:.02em;text-transform:uppercase;line-height:1.12}
 .hero .date{display:inline-block;margin:18px 0 6px;padding:4px 14px;border-radius:999px;background:rgba(255,255,255,.22);font-weight:700}
 .hero p.lead{font-weight:700;font-size:1.12rem;line-height:1.75;margin:16px 0 30px;max-width:34em}
 .btn{display:inline-flex;align-items:center;gap:10px;background:var(--ink);color:#fff;text-decoration:none;border:0;border-radius:999px;padding:14px 30px;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 10px 24px rgba(36,55,111,.35);transition:transform .15s,box-shadow .15s}
 .btn:hover{transform:translateY(-2px);box-shadow:0 14px 28px rgba(36,55,111,.4)}.btn svg{width:18px;height:18px;fill:currentColor}
 .btn.sky{background:var(--sky);box-shadow:0 10px 24px rgba(98,182,221,.4)}
-.frame{aspect-ratio:1/1;border-radius:46% 54% 38% 62%/52% 38% 62% 48%;box-shadow:0 30px 60px rgba(0,0,0,.25);overflow:hidden;background:rgba(255,255,255,.18)}
-.frame.bg{background:url('bg.php') center/cover}
 .blob{position:absolute;border-radius:58% 42% 63% 37%/45% 55% 45% 55%;pointer-events:none}
 .hero .b1{width:360px;height:300px;left:-140px;top:-60px;background:rgba(255,255,255,.12)}
-.hero .b2{width:200px;height:240px;right:28%;top:22%;background:rgba(255,255,255,.14);transform:rotate(20deg)}
+.hero .b2{width:220px;height:260px;right:8%;top:16%;background:rgba(255,255,255,.10);transform:rotate(20deg)}
 .wave{position:absolute;left:0;right:0;bottom:-1px;width:100%;height:110px;display:block}
 /* secties */
 section{position:relative;padding:70px 0}
 .title{color:var(--sky);font-size:clamp(1.9rem,3.6vw,2.8rem);text-transform:uppercase;font-weight:700;line-height:1.15;margin-bottom:22px}
 .center{text-align:center}.center .lead2{max-width:720px;margin:0 auto}
 .lead2{color:var(--mut);font-size:1.08rem}
-.features{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin-top:44px}
+.features{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:28px;margin-top:44px}
 .feature{background:#fff;border-radius:22px;padding:30px 26px;box-shadow:0 12px 30px rgba(30,50,90,.07)}
 .feature .ic{width:54px;height:54px;border-radius:50%;background:var(--ink);display:grid;place-items:center;margin-bottom:14px}
 .feature .ic svg{width:30px;height:30px;fill:#fff}
@@ -132,14 +136,14 @@ textarea{min-height:110px;resize:vertical}
 .note ul{margin:0;padding-left:20px}
 .hp{position:absolute;left:-9999px}
 footer{text-align:center;color:var(--mut);padding:36px 20px 50px;font-size:.95rem}
-@media(max-width:860px){.hero .wrap,.when{grid-template-columns:1fr}.hero{padding:60px 0 120px}.frame{max-width:360px;margin:0 auto}.features{grid-template-columns:1fr}.formcard{padding:26px 20px}}
+@media(max-width:860px){.when{grid-template-columns:1fr}.hero{padding:70px 0 130px;min-height:0}.hero.photo{background:linear-gradient(180deg,rgba(18,34,72,.72),rgba(18,34,72,.5)),url('bg.php') center/cover no-repeat}.features{grid-template-columns:1fr}.formcard{padding:26px 20px}}
 @media(max-width:560px){.grid2,.grid3{grid-template-columns:1fr}.countdown{gap:8px}.step{grid-template-columns:64px 1fr;padding:14px 16px}}
 CSS;
 
 ob_start();
 ?>
-<header class="hero">
-  <div class="blob b1"></div><div class="blob b2"></div>
+<header class="hero<?= $hasBg ? ' photo' : '' ?>">
+  <?php if (!$hasBg): ?><div class="blob b1"></div><div class="blob b2"></div><?php endif; ?>
   <div class="wrap">
     <div>
       <h1><?= h($title) ?></h1>
@@ -147,26 +151,28 @@ ob_start();
       <?php if (trim((string)cfg('intro')) !== ''): ?><p class="lead"><?= nl2br(h((string)cfg('intro'))) ?></p><?php endif; ?>
       <a class="btn" href="#inschrijven"><?= $open ? 'Inschrijven' : 'Bekijk je inschrijving' ?> <?= $icon['pijl'] ?></a>
     </div>
-    <div class="frame<?= $hasBg ? ' bg' : '' ?>" role="presentation"></div>
   </div>
   <svg class="wave" viewBox="0 0 1440 110" preserveAspectRatio="none" aria-hidden="true"><path fill="#f6f9fc" d="M0,70 C240,120 420,10 720,40 C1000,68 1180,110 1440,50 L1440,110 L0,110 Z"/></svg>
 </header>
 
+<?php $feats = cfg('features') ?: []; if (trim((string)cfg('features_title')) !== '' || $feats): ?>
 <section class="center">
   <div class="blob bg-blob"></div>
   <div class="wrap">
-    <h2 class="title">Eten doe je het beste samen</h2>
-    <p class="lead2">Elk kookduo verzorgt één onderdeel van de avond bij zich thuis. De rest van de avond schuif je zelf ergens anders aan, steeds bij andere buren.</p>
+    <?php if (trim((string)cfg('features_title')) !== ''): ?><h2 class="title"><?= h(fill_placeholders((string)cfg('features_title'))) ?></h2><?php endif; ?>
+    <?php if (trim((string)cfg('features_lead')) !== ''): ?><p class="lead2"><?= nl2br(h(fill_placeholders((string)cfg('features_lead')))) ?></p><?php endif; ?>
+    <?php if ($feats): ?>
     <div class="features">
-      <div class="feature"><div class="ic"><?= $icon['wat'] ?></div><h3>Wat?</h3>
-        <p>Een avond lang eten bij de buren: <?= count($tableItems) ?> <?= count($tableItems) === 1 ? 'ronde' : 'rondes' ?> aan tafel, elke keer in een ander huis met ander gezelschap<?= $samenItems ? ', met een gezamenlijk begin of einde' : '' ?>. Het gaat om de gezelligheid, niet om culinaire hoogstandjes.</p></div>
-      <div class="feature"><div class="ic"><?= $icon['wie'] ?></div><h3>Voor wie?</h3>
-        <p>Voor iedereen in <?= h(join_streets($streets)) ?>. Je schrijft je in met z'n tweeën als kookduo: samen koken, apart dineren.</p></div>
-      <div class="feature"><div class="ic"><?= $icon['hoe'] ?></div><h3>Hoe?</h3>
-        <p>Jullie koken voor maximaal <?= $size ?> personen, jezelf meegeteld. Bij de andere gangen zitten jullie aan verschillende tafels. Wie bij wie eet, hoor je pas op de avond zelf via de appgroep.</p></div>
+      <?php foreach ($feats as $f): ?>
+      <div class="feature"><div class="ic"><?= $icon[$f['icon']] ?? $icon['info'] ?></div>
+        <?php if ($f['title'] !== ''): ?><h3><?= h(fill_placeholders($f['title'])) ?></h3><?php endif; ?>
+        <p><?= nl2br(h(fill_placeholders($f['text']))) ?></p></div>
+      <?php endforeach; ?>
     </div>
+    <?php endif; ?>
   </div>
 </section>
+<?php endif; ?>
 
 <section>
   <div class="blob bg-blob2"></div>

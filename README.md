@@ -6,7 +6,7 @@ PHP 8.4 + SQLite in één Docker-container. Geen externe diensten, geen JavaScri
 
 ## Functies
 
-- Landingspagina met hero (achtergrondafbeelding in een organisch kader), uitleg, straten, aftelklok tot de deadline, programma en onderaan het inschrijfformulier
+- Landingspagina met hero (eigen foto als achtergrond), instelbare uitlegblokken (kop, inleiding, blokken met icoon, titel en tekst; placeholders {straten}, {max}, {rondes}), straten, aftelklok tot de deadline, programma en onderaan het inschrijfformulier
 - Inschrijven met straat (keuzelijst), huisnummer, dieetwensen en mobiel per persoon, voorkeursgang, opmerkingen
 - Wijzigen of afmelden via de organisatie (geen persoonlijke links in omloop)
 - Instelbaar programma: onderdelen toevoegen met naam en tijd, elk "aan tafels" (verdeeld over kookduo's) of "gezamenlijk" (één adres: verzorgd door een kookduo of op een vaste locatie)

@@ -25,6 +25,29 @@ function default_program(): array
     ];
 }
 
+const FEATURE_ICONS = ['wat' => 'Vraagteken', 'wie' => 'Mensen', 'hoe' => 'Bestek', 'tijd' => 'Klok', 'glas' => 'Glas', 'huis' => 'Huis', 'hart' => 'Hart', 'info' => 'Info'];
+
+/** Uitlegblokken op de landingspagina. Placeholders: {straten}, {max}, {rondes}. */
+function default_features(): array
+{
+    return [
+        ['icon' => 'wat', 'title' => 'Wat?', 'text' => 'Een avond lang eten bij de buren: {rondes} aan tafel, elke keer in een ander huis met ander gezelschap. Het gaat om de gezelligheid, niet om culinaire hoogstandjes.'],
+        ['icon' => 'wie', 'title' => 'Voor wie?', 'text' => "Voor iedereen in {straten}. Je schrijft je in met z'n tweeën als kookduo: samen koken, apart dineren."],
+        ['icon' => 'hoe', 'title' => 'Hoe?', 'text' => 'Jullie koken voor maximaal {max} personen, jezelf meegeteld. Bij de andere gangen zitten jullie aan verschillende tafels. Wie bij wie eet, hoor je pas op de avond zelf via de appgroep.'],
+    ];
+}
+
+function fill_placeholders(string $text): string
+{
+    $tables = array_values(array_filter(program(), fn($i) => $i['mode'] === 'tafels'));
+    $n = count($tables);
+    return strtr($text, [
+        '{straten}' => join_streets(cfg('streets') ?: []),
+        '{max}'     => (string)($tables ? (int)$tables[0]['size'] : 6),
+        '{rondes}'  => $n . ' ' . ($n === 1 ? 'ronde' : 'rondes'),
+    ]);
+}
+
 /** Zet een programma uit een oudere versie (vaste sleutels) om naar de lijstvorm. */
 function normalize_settings(array $c): array
 {
@@ -79,6 +102,9 @@ function settings_defaults(): array
         'program'            => default_program(),
         'end_time'           => '23:15',
         'show_program'       => true,
+        'features_title'     => 'Eten doe je het beste samen',
+        'features_lead'      => 'Elk kookduo verzorgt één onderdeel van de avond bij zich thuis. De rest van de avond schuif je zelf ergens anders aan, steeds bij andere buren.',
+        'features'           => default_features(),
         'course_pref'        => true,
         'contact'            => '',
         'base_url'           => '',

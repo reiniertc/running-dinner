@@ -35,6 +35,14 @@ function host_label(array $r): string
     return $r['name1'] . ' en ' . $r['name2'] . ' (' . addr($r) . ')';
 }
 
+/** Waar een gezamenlijk onderdeel plaatsvindt: bij het verzorgende duo, anders de ingestelde locatie. */
+function samen_location(array $item, array $plan, array $regsById): string
+{
+    $hosts = array_values(array_filter(array_map(fn($id) => $regsById[$id] ?? null, $plan['samen'][$item['id']] ?? [])));
+    if ($hosts) return 'bij ' . join_nl(array_map('host_label', $hosts));
+    return $item['location'] !== '' ? $item['location'] : '[locatie nog invullen]';
+}
+
 function table_blocks(array $tables, array $regsById): string
 {
     $out = [];
@@ -51,67 +59,85 @@ function table_blocks(array $tables, array $regsById): string
     return implode("\n\n", $out);
 }
 
-/** WhatsApp-berichten in het format van de vorige editie. Geeft lijst [titel, verzendtijd, tekst]. */
+/** App-berichten voor de avond. Lijst [titel, verzendtijd, tekst]. */
 function whatsapp_messages(array $plan, array $regsById): array
 {
-    $p = cfg('program');
+    $items = array_values(program());
+    $end = (string)cfg('end_time');
+    $first = $items[0];
     $msgs = [];
 
+    $start = $first['mode'] === 'samen'
+        ? "We starten om {$first['time']} gezamenlijk met: " . lc_first($first['name']) . ', ' . samen_location($first, $plan, $regsById) . ".\n"
+        : "We starten om {$first['time']} met: " . lc_first($first['name']) . ". Tien minuten van tevoren lees je hier waar je verwacht wordt.\n";
+    $lines = implode("\n", array_map(fn($it) => $it['time'] . ' ' . $it['name'], $items));
     $msgs[] = ['Welkom in de appgroep', 'ochtend van de dag zelf',
         "Vanavond is het zover: het running dinner!\n"
         . "Alle deelnemers zijn toegevoegd aan deze app-groep, dus klik op groepsinfo om te zien wie er meedoen.\n\n"
-        . "We starten om {$p['aperitief']} gezamenlijk met een aperitief " . cfg('aperitief_location') . ".\n"
-        . "De planning voor de avond ziet er als volgt uit:\n"
-        . "{$p['aperitief']} Aperitief\n{$p['voor']} Voorgerecht\n{$p['hoofd']} Hoofdgerecht\n{$p['na']} Nagerecht\n{$p['borrel']} Afsluitende borrel\n\n"
-        . "Hou vanavond deze appgroep in de gaten, want hierin geven we steeds tien minuten van tevoren aan waar je de gang erna verwacht wordt.\n\n"
+        . $start
+        . "De planning voor de avond ziet er als volgt uit:\n$lines\n\n"
+        . "Hou vanavond deze appgroep in de gaten, want hierin geven we steeds tien minuten van tevoren aan waar je het volgende onderdeel verwacht wordt.\n\n"
         . "Veel plezier met de voorbereidingen!"];
 
-    $msgs[] = ['Ronde 1 – voorgerecht', minus_minutes($p['voor'], 10),
-        "Het is tijd voor de allereerste ronde: het voorgerecht!\nDeze gang start om {$p['voor']} uur.\n\n"
-        . table_blocks($plan['rounds']['voor'], $regsById) . "\n\n"
-        . "Om " . minus_minutes($p['hoofd'], 10) . " ontvangen jullie een nieuwe app waarin staat waar je je om {$p['hoofd']} kunt melden voor het hoofdgerecht.\n"
-        . "Succes koks en eet smakelijk!"];
+    $tableRound = 0;
+    foreach ($items as $k => $it) {
+        if ($k === 0 && $it['mode'] === 'samen') continue;    // staat al in het welkomstbericht
+        $next = $items[$k + 1] ?? null;
+        $outro = $next
+            ? "Om " . minus_minutes($next['time'], 10) . " ontvangen jullie een nieuwe app waarin staat waar je je om {$next['time']} kunt melden voor: " . lc_first($next['name']) . '.'
+            : "We sluiten af rond $end.";
 
-    $msgs[] = ['Ronde 2 – hoofdgerecht', minus_minutes($p['hoofd'], 10),
-        "Hebben jullie lekker gegeten? Om {$p['hoofd']} worden jullie verwacht voor het hoofdgerecht.\n\n"
-        . table_blocks($plan['rounds']['hoofd'], $regsById) . "\n\n"
-        . "Om " . minus_minutes($p['na'], 10) . " ontvangen jullie een nieuwe app waarin staat waar je je om {$p['na']} kunt melden voor het dessert.\n\n"
-        . "Succes koks en smakelijke voortzetting!"];
-
-    $msgs[] = ['Ronde 3 – dessert', minus_minutes($p['na'], 10),
-        "Na jullie (vast heerlijke) hoofdgerecht worden jullie om {$p['na']} verwacht voor het dessert.\n\n"
-        . table_blocks($plan['rounds']['na'], $regsById) . "\n\n"
-        . "Om " . minus_minutes($p['borrel'], 10) . " ontvangen jullie een nieuwe app waarin staat waar je je om {$p['borrel']} kunt melden voor de afsluitende borrel.\n\n"
-        . "Succes koks en geniet van deze laatste ronde!"];
-
-    $msgs[] = ['Ronde 4 – afsluitende borrel', minus_minutes($p['borrel'], 10),
-        "Alle gangen zitten achter de kiezen!\n"
-        . "We sluiten gezamenlijk af met een drankje tot een uurtje of {$p['einde']}.\n"
-        . "Je wordt daarvoor om {$p['borrel']} verwacht " . cfg('borrel_location') . ".\nTot zo!"];
-
+        if ($it['mode'] === 'tafels') {
+            $tableRound++;
+            $head = $tableRound === 1
+                ? "Het is tijd voor de eerste ronde: " . lc_first($it['name']) . "!\nDeze start om {$it['time']} uur."
+                : "Hebben jullie lekker gegeten? Volgende ronde: " . lc_first($it['name']) . ", om {$it['time']} uur.";
+            $body = $head . "\n\n" . table_blocks($plan['rounds'][$it['id']] ?? [], $regsById) . "\n\n" . $outro . "\n\nSucces koks en eet smakelijk!";
+        } else {
+            $body = ($next ? '' : "Alle gangen zitten achter de kiezen!\n")
+                . "Om {$it['time']} worden jullie allemaal verwacht voor: " . lc_first($it['name']) . ', ' . samen_location($it, $plan, $regsById) . ".\n"
+                . $outro . "\nTot zo!";
+        }
+        $msgs[] = [$it['name'], minus_minutes($it['time'], 10), $body];
+    }
     return $msgs;
 }
 
-/** Briefje per kookduo: gang, aantal gasten, dieetwensen (vooraf te sturen). */
+/** Briefje per verzorgend duo: onderdeel, tijd, aantal gasten, anonieme dieetwensen. */
 function cook_briefings(array $plan, array $regsById): array
 {
-    $p = cfg('program');
+    $items = array_column(program(), null, 'id');
     $out = [];
-    foreach ($plan['rounds'] as $course => $tables) {
-        foreach ($tables as $tab) {
-            $r = $regsById[$tab['host']];
-            $diets = [];
-            foreach ($tab['guests'] as $g) {
-                $d = trim(person_diet($regsById, $g));
-                if ($d !== '') $diets[] = '- ' . $d;
+    $everyone = [];
+    foreach ($regsById as $r) { $everyone[] = [(int)$r['id'], 0]; $everyone[] = [(int)$r['id'], 1]; }
+
+    $brief = function (array $r, array $it, array $guestRefs, bool $samen) use ($regsById): string {
+        $diets = [];
+        foreach ($guestRefs as $g) { $d = trim(person_diet($regsById, $g)); if ($d !== '') $diets[] = '- ' . $d; }
+        $n = count($guestRefs);
+        $count = $samen
+            ? "Jullie ontvangen alle deelnemers: $n personen (jullie zelf niet meegeteld)."
+            : "Jullie krijgen $n gasten; met jullie zelf erbij zitten jullie met " . ($n + 2) . " personen aan tafel.";
+        return "Hoi {$r['name1']} en {$r['name2']},\n\n"
+            . "Jullie verzorgen: " . lc_first($it['name']) . ", om {$it['time']} uur, bij jullie thuis (" . addr($r) . ").\n"
+            . $count . "\n\n"
+            . ($diets ? "Houd rekening met de volgende dieetwensen:\n" . implode("\n", $diets) : "Er zijn geen dieetwensen doorgegeven.")
+            . ($samen ? '' : "\n\nWie er precies komt, blijft een verrassing tot de avond zelf.")
+            . "\n\nVeel kookplezier!";
+    };
+
+    foreach ($items as $id => $it) {
+        if ($it['mode'] === 'tafels') {
+            foreach ($plan['rounds'][$id] ?? [] as $tab) {
+                $r = $regsById[$tab['host']];
+                $out[] = [$r, $id, $brief($r, $it, $tab['guests'], false)];
             }
-            $total = count($tab['guests']) + 2;
-            $txt = "Hoi {$r['name1']} en {$r['name2']},\n\n"
-                . "Jullie verzorgen het " . strtolower(COURSES[$course]) . ", aanvang {$p[$course]} uur, bij jullie thuis (" . addr($r) . ").\n"
-                . "Jullie krijgen " . count($tab['guests']) . " gasten; met jullie zelf erbij zitten jullie met $total personen aan tafel.\n\n"
-                . ($diets ? "Houd rekening met de volgende dieetwensen:\n" . implode("\n", $diets) : "Er zijn geen dieetwensen doorgegeven voor jullie tafel.")
-                . "\n\nWie er precies komt, blijft een verrassing tot de avond zelf.\nVeel kookplezier!";
-            $out[] = [$r, $course, $tab, $txt];
+        } else {
+            foreach ($plan['samen'][$id] ?? [] as $hid) {
+                $r = $regsById[$hid];
+                $guests = array_values(array_filter($everyone, fn($g) => $g[0] !== (int)$hid));
+                $out[] = [$r, $id, $brief($r, $it, $guests, true)];
+            }
         }
     }
     return $out;

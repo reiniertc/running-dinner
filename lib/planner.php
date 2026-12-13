@@ -6,17 +6,17 @@ if (!defined('RD')) { http_response_code(403); exit; }
 /**
  * Verdeling running dinner.
  *
- * Model (gelijk aan vorige editie):
- *  - Elk kookduo (role = kook) kookt precies één gang thuis; beide partners zijn dan gastheer/-vrouw.
- *  - In de andere gangen zijn beide personen los gast; partners zitten bij voorkeur aan verschillende tafels.
- *  - Duo's met role = gast koken niet (bijv. organisatoren die het aperitief verzorgen).
- *  - Doel: zo min mogelijk herhaalde ontmoetingen tussen personen, tafels zo gelijk mogelijk.
+ * - Elk kookduo (role = kook) verzorgt precies één programmaonderdeel.
+ * - Onderdeel 'samen' (bijv. aperitief, borrel): verzorgd door de vast ingedeelde duo's, anders door
+ *   één duo met die voorkeur, anders door niemand (dan geldt de locatie uit de instellingen).
+ * - Onderdelen 'tafels': de overige kookduo's worden er gelijk over verdeeld (vast > voorkeur > willekeurig);
+ *   alle andere personen zijn los gast, partners bij voorkeur aan verschillende tafels.
+ * - Doel: zo min mogelijk herhaalde ontmoetingen aan tafel, tafels zo gelijk mogelijk.
  *
- * Methode: kookgangen verdelen (vast > voorkeur > willekeurig), daarna per gang een gebalanceerde
- * startindeling en simulated annealing met wissels van twee gasten binnen dezelfde gang.
- * Meerdere herstarts; de beste oplossing wint.
+ * Methode: per herstart een indeling van de onderdelen, gebalanceerde startindeling per tafelronde en
+ * simulated annealing met wissels van twee gasten binnen dezelfde ronde. De beste herstart wint.
  */
-function plan_run(array $regs, array $opt = []): array
+function plan_run(array $regs, array $program, array $opt = []): array
 {
     $restarts   = max(1, (int)($opt['restarts'] ?? 8));
     $iterations = max(1000, (int)($opt['iterations'] ?? 40000));
@@ -24,76 +24,78 @@ function plan_run(array $regs, array $opt = []): array
     $split      = (bool)($opt['split_partners'] ?? true);
     mt_srand($seed);
 
+    $items = array_column($program, null, 'id');
+    $tableIds = array_values(array_map(fn($i) => $i['id'], array_filter($program, fn($i) => $i['mode'] === 'tafels')));
+    $samenIds = array_values(array_map(fn($i) => $i['id'], array_filter($program, fn($i) => $i['mode'] === 'samen')));
+    if (!$tableIds) return ['error' => 'Het programma heeft geen onderdeel "aan tafels".'];
+
     $regs = array_values($regs);
     $n = count($regs);
     $P = 2 * $n;
     $cooks = [];
     foreach ($regs as $i => $r) if ($r['role'] === 'kook') $cooks[] = $i;
-    $K = count($cooks);
-    if ($K < 3) return ['error' => 'Minimaal 3 kookduo\'s nodig (nu ' . $K . ').'];
-
-    // capaciteit per gang: zo gelijk mogelijk, rest eerst naar hoofd, dan voor
-    $cap = ['voor' => intdiv($K, 3), 'hoofd' => intdiv($K, 3), 'na' => intdiv($K, 3)];
-    $rest = $K % 3;
-    foreach (['hoofd', 'voor'] as $c) if ($rest-- > 0) $cap[$c]++;
-
-    $fixedCount = ['voor' => 0, 'hoofd' => 0, 'na' => 0];
-    foreach ($cooks as $i) if (isset($fixedCount[$regs[$i]['course']])) $fixedCount[$regs[$i]['course']]++;
-    foreach ($fixedCount as $c => $f) {
-        if ($f > $cap[$c]) return ['error' => "Te veel duo's vast ingedeeld op " . COURSES[$c] . " ($f, max $cap[$c])."];
-    }
-
-    $isCook = array_fill(0, $P, false);
-    foreach ($cooks as $i) { $isCook[2 * $i] = true; $isCook[2 * $i + 1] = true; }
-
-    $WP = 1000; // straf: partners samen aan tafel als gast
-    $f = function (int $a, int $b, int $m) use ($isCook, $split, $WP): int {
-        if (($a ^ 1) === $b) {
-            if (!$split) return 0;
-            $base = $isCook[$a] ? 1 : 0;
-            return $m > $base ? $WP * ($m - $base) : 0;
-        }
-        return $m > 1 ? 10 * ($m - 1) * ($m - 1) : 0;
-    };
 
     $shuffle = function (array $a): array {
         for ($i = count($a) - 1; $i > 0; $i--) { $j = mt_rand(0, $i); [$a[$i], $a[$j]] = [$a[$j], $a[$i]]; }
         return $a;
     };
 
+    // vaste indelingen
+    $fixed = [];
+    foreach ($cooks as $i) if (isset($items[$regs[$i]['course']])) $fixed[$i] = $regs[$i]['course'];
+    $fixedSamen = array_filter($fixed, fn($c) => $items[$c]['mode'] === 'samen');
+    $tableHostsPossible = count($cooks) - count($fixedSamen);
+    if ($tableHostsPossible < count($tableIds)) {
+        return ['error' => 'Te weinig kookduo\'s voor de tafelrondes: ' . $tableHostsPossible . ' beschikbaar, ' . count($tableIds) . ' nodig (minimaal één per ronde).'];
+    }
+
+    $WP = 1000;
     $best = null;
 
     for ($run = 0; $run < $restarts; $run++) {
-        /* 1. gangen toewijzen */
+        /* 1. onderdelen toewijzen */
+        $courseOf = $fixed;
+        foreach ($samenIds as $sid) {
+            if (in_array($sid, $courseOf, true)) continue;
+            $cand = array_values(array_filter($cooks, fn($i) => !isset($courseOf[$i]) && $regs[$i]['course_pref'] === $sid));
+            $tableCapable = count(array_filter($cooks, fn($i) => !isset($courseOf[$i]) || $items[$courseOf[$i]]['mode'] === 'tafels'));
+            if ($cand && $tableCapable - 1 >= count($tableIds)) $courseOf[$cand[mt_rand(0, count($cand) - 1)]] = $sid;
+        }
+        $free = array_values(array_filter($cooks, fn($i) => !isset($courseOf[$i])));
+        $K = count($free) + count(array_filter($courseOf, fn($c) => $items[$c]['mode'] === 'tafels'));
+        $T = count($tableIds);
+        $cap = [];
+        foreach ($tableIds as $k => $tid) $cap[$tid] = intdiv($K, $T) + ($k < $K % $T ? 1 : 0);
         $left = $cap;
-        $courseOf = [];
-        $todo = [];
-        foreach ($cooks as $i) {
-            $c = $regs[$i]['course'];
-            if (isset($left[$c])) { $courseOf[$i] = $c; $left[$c]--; } else $todo[] = $i;
-        }
-        $todo = $shuffle($todo);
-        $rest2 = [];
-        foreach ($todo as $i) {
+        foreach ($courseOf as $c) if (isset($left[$c])) $left[$c]--;
+        foreach ($left as $c => $l) if ($l < 0) return ['error' => 'Te veel duo\'s vast ingedeeld op ' . $items[$c]['name'] . '.'];
+        $rest = [];
+        foreach ($shuffle($free) as $i) {
             $p = $regs[$i]['course_pref'];
-            if (isset($left[$p]) && $left[$p] > 0) { $courseOf[$i] = $p; $left[$p]--; } else $rest2[] = $i;
+            if (isset($left[$p]) && $left[$p] > 0) { $courseOf[$i] = $p; $left[$p]--; } else $rest[] = $i;
         }
-        foreach ($rest2 as $i) {
+        foreach ($rest as $i) {
             arsort($left);
             $c = array_key_first($left);
             $courseOf[$i] = $c; $left[$c]--;
         }
 
-        /* 2. startindeling per gang */
-        $rounds = array_keys(COURSES);
-        $members = [];   // [r][t] => [persoon => true]
-        $tableOf = [];   // [r][persoon] => t
-        $hostReg = [];   // [r][t] => reg-index
-        $guests  = [];   // [r] => [personen]
-        foreach ($rounds as $r) {
-            $hosts = array_keys(array_filter($courseOf, fn($c) => $c === $r));
-            $hosts = $shuffle($hosts);
-            $T = count($hosts);
+        $tableHost = array_fill(0, $P, false);   // partners koken samen aan tafel -> 1 'gratis' ontmoeting
+        foreach ($courseOf as $i => $c) if ($items[$c]['mode'] === 'tafels') { $tableHost[2 * $i] = true; $tableHost[2 * $i + 1] = true; }
+        $f = function (int $a, int $b, int $m) use ($tableHost, $split, $WP): int {
+            if (($a ^ 1) === $b) {
+                if (!$split) return 0;
+                $base = $tableHost[$a] ? 1 : 0;
+                return $m > $base ? $WP * ($m - $base) : 0;
+            }
+            return $m > 1 ? 10 * ($m - 1) * ($m - 1) : 0;
+        };
+
+        /* 2. startindeling per tafelronde */
+        $members = []; $tableOf = []; $hostReg = []; $guests = [];
+        foreach ($tableIds as $r) {
+            $hosts = $shuffle(array_keys(array_filter($courseOf, fn($c) => $c === $r)));
+            $Tn = count($hosts);
             foreach ($hosts as $t => $i) {
                 $hostReg[$r][$t] = $i;
                 $members[$r][$t] = [2 * $i => true, 2 * $i + 1 => true];
@@ -101,11 +103,11 @@ function plan_run(array $regs, array $opt = []): array
             }
             $units = [];
             for ($i = 0; $i < $n; $i++) if (($courseOf[$i] ?? null) !== $r) $units[] = [2 * $i, 2 * $i + 1];
-            $flat = array_merge(...($shuffle($units) ?: [[]]));
-            $off = mt_rand(0, $T - 1);
+            $flat = $units ? array_merge(...$shuffle($units)) : [];
+            $off = mt_rand(0, $Tn - 1);
             $guests[$r] = $flat;
             foreach ($flat as $k => $p) {
-                $t = ($off + $k) % $T;
+                $t = ($off + $k) % $Tn;
                 $members[$r][$t][$p] = true;
                 $tableOf[$r][$p] = $t;
             }
@@ -113,7 +115,7 @@ function plan_run(array $regs, array $opt = []): array
 
         /* 3. ontmoetingsmatrix + kosten */
         $m = array_fill(0, $P, array_fill(0, $P, 0));
-        foreach ($rounds as $r) foreach ($members[$r] as $tab) {
+        foreach ($tableIds as $r) foreach ($members[$r] as $tab) {
             $ps = array_keys($tab);
             foreach ($ps as $x) foreach ($ps as $y) if ($x < $y) { $m[$x][$y]++; $m[$y][$x]++; }
         }
@@ -122,38 +124,28 @@ function plan_run(array $regs, array $opt = []): array
 
         /* 4. simulated annealing */
         $T0 = 6.0; $T1 = 0.02;
-        $roundsWithSwaps = array_values(array_filter($rounds, fn($r) => count($members[$r]) > 1 && count($guests[$r]) > 1));
-        if ($roundsWithSwaps) {
+        $swapRounds = array_values(array_filter($tableIds, fn($r) => count($members[$r]) > 1 && count($guests[$r]) > 1));
+        if ($swapRounds) {
             for ($it = 0; $it < $iterations; $it++) {
                 $temp = $T0 * (($T1 / $T0) ** ($it / $iterations));
-                $r = $roundsWithSwaps[mt_rand(0, count($roundsWithSwaps) - 1)];
+                $r = $swapRounds[mt_rand(0, count($swapRounds) - 1)];
                 $g = $guests[$r];
                 $a = $g[mt_rand(0, count($g) - 1)];
                 $b = $g[mt_rand(0, count($g) - 1)];
                 $ta = $tableOf[$r][$a]; $tb = $tableOf[$r][$b];
                 if ($ta === $tb) continue;
-
                 $d = 0;
                 foreach ($members[$r][$ta] as $x => $_) {
                     if ($x === $a) continue;
-                    $d += $f($a, $x, $m[$a][$x] - 1) - $f($a, $x, $m[$a][$x]);
-                    $d += $f($b, $x, $m[$b][$x] + 1) - $f($b, $x, $m[$b][$x]);
+                    $d += $f($a, $x, $m[$a][$x] - 1) - $f($a, $x, $m[$a][$x]) + $f($b, $x, $m[$b][$x] + 1) - $f($b, $x, $m[$b][$x]);
                 }
                 foreach ($members[$r][$tb] as $y => $_) {
                     if ($y === $b) continue;
-                    $d += $f($a, $y, $m[$a][$y] + 1) - $f($a, $y, $m[$a][$y]);
-                    $d += $f($b, $y, $m[$b][$y] - 1) - $f($b, $y, $m[$b][$y]);
+                    $d += $f($a, $y, $m[$a][$y] + 1) - $f($a, $y, $m[$a][$y]) + $f($b, $y, $m[$b][$y] - 1) - $f($b, $y, $m[$b][$y]);
                 }
                 if ($d > 0 && mt_rand() / mt_getrandmax() >= exp(-$d / $temp)) continue;
-
-                foreach ($members[$r][$ta] as $x => $_) {
-                    if ($x === $a) continue;
-                    $m[$a][$x]--; $m[$x][$a]--; $m[$b][$x]++; $m[$x][$b]++;
-                }
-                foreach ($members[$r][$tb] as $y => $_) {
-                    if ($y === $b) continue;
-                    $m[$a][$y]++; $m[$y][$a]++; $m[$b][$y]--; $m[$y][$b]--;
-                }
+                foreach ($members[$r][$ta] as $x => $_) { if ($x === $a) continue; $m[$a][$x]--; $m[$x][$a]--; $m[$b][$x]++; $m[$x][$b]++; }
+                foreach ($members[$r][$tb] as $y => $_) { if ($y === $b) continue; $m[$a][$y]++; $m[$y][$a]++; $m[$b][$y]--; $m[$y][$b]--; }
                 unset($members[$r][$ta][$a], $members[$r][$tb][$b]);
                 $members[$r][$ta][$b] = true; $members[$r][$tb][$a] = true;
                 $tableOf[$r][$a] = $tb; $tableOf[$r][$b] = $ta;
@@ -161,16 +153,18 @@ function plan_run(array $regs, array $opt = []): array
             }
         }
 
-        if ($best === null || $cost < $best['cost']) {
-            $best = compact('cost', 'courseOf', 'members', 'hostReg', 'm');
-        }
+        if ($best === null || $cost < $best['cost']) $best = compact('cost', 'courseOf', 'members', 'hostReg', 'm', 'cap', 'tableHost');
     }
 
     /* 5. resultaat */
     $pid = fn(int $p) => [(int)$regs[intdiv($p, 2)]['id'], $p % 2];
-    $out = ['seed' => $seed, 'cost' => $best['cost'], 'created' => date('Y-m-d H:i'), 'rounds' => [], 'courses' => []];
+    $out = ['seed' => $seed, 'cost' => $best['cost'], 'created' => date('Y-m-d H:i'), 'rounds' => [], 'samen' => [], 'courses' => []];
     foreach ($best['courseOf'] as $i => $c) $out['courses'][(int)$regs[$i]['id']] = $c;
-    foreach (array_keys(COURSES) as $r) {
+    foreach ($samenIds as $sid) {
+        $out['samen'][$sid] = [];
+        foreach ($best['courseOf'] as $i => $c) if ($c === $sid) $out['samen'][$sid][] = (int)$regs[$i]['id'];
+    }
+    foreach ($tableIds as $r) {
         $out['rounds'][$r] = [];
         foreach ($best['members'][$r] as $t => $tab) {
             $hi = $best['hostReg'][$r][$t];
@@ -181,7 +175,6 @@ function plan_run(array $regs, array $opt = []): array
         }
     }
 
-    // statistiek
     $m = $best['m'];
     $repeat = 0; $maxM = 0; $partnerTogether = 0; $met = [];
     for ($a = 0; $a < $P; $a++) {
@@ -190,34 +183,39 @@ function plan_run(array $regs, array $opt = []): array
             if ($a === $b) continue;
             if ($m[$a][$b] > 0 && ($a ^ 1) !== $b) $met[$a]++;
             if ($b > $a) {
-                if (($a ^ 1) === $b) { if ($m[$a][$b] > ($isCook[$a] ? 1 : 0)) $partnerTogether++; }
+                if (($a ^ 1) === $b) { if ($m[$a][$b] > ($best['tableHost'][$a] ? 1 : 0)) $partnerTogether++; }
                 else { if ($m[$a][$b] > 1) $repeat++; $maxM = max($maxM, $m[$a][$b]); }
             }
         }
     }
+    // ondergrens herhalingen: per paar tafelrondes personen zo gelijk mogelijk over (tafel x tafel)
+    $lb = 0;
+    $Ts = array_values($best['cap']);
+    for ($x = 0; $x < count($Ts); $x++) for ($y = $x + 1; $y < count($Ts); $y++) {
+        $cells = max(1, $Ts[$x] * $Ts[$y]); $q = intdiv($P, $cells); $rem = $P % $cells;
+        $lb += $rem * intdiv(($q + 1) * $q, 2) + ($cells - $rem) * intdiv($q * ($q - 1), 2);
+    }
     $out['stats'] = [
-        'duos' => $n, 'personen' => $P, 'kookduos' => $K, 'per_gang' => $cap,
+        'duos' => $n, 'personen' => $P, 'kookduos' => count($cooks), 'per_gang' => $best['cap'],
         'herhaalde_ontmoetingen' => $repeat, 'max_keer_zelfde_persoon' => $maxM,
         'partners_samen_als_gast' => $partnerTogether,
         'gem_unieke_ontmoetingen' => $P ? round(array_sum($met) / $P, 1) : 0,
         'min_unieke_ontmoetingen' => $met ? min($met) : 0,
+        'ondergrens_herhalingen' => $lb,
     ];
-    // ondergrens voor herhaalde ontmoetingen: per paar gangen personen zo gelijk mogelijk over (tafel x tafel) verdeeld
-    $lb = 0;
-    $T = array_map(fn($c) => $cap[$c], array_keys(COURSES));
-    for ($x = 0; $x < 3; $x++) for ($y = $x + 1; $y < 3; $y++) {
-        $cells = $T[$x] * $T[$y]; $q = intdiv($P, $cells); $rem = $P % $cells;
-        $lb += $rem * intdiv(($q + 1) * $q, 2) + ($cells - $rem) * intdiv($q * ($q - 1), 2);
-    }
-    $out['stats']['ondergrens_herhalingen'] = $lb;
     $out['reg_fingerprint'] = reg_fingerprint($regs);
+    $out['program_fingerprint'] = program_fingerprint($program);
     return $out;
 }
 
-/** Wijzigt als inschrijvingen of hun rol/gang wijzigen; gebruikt om een verouderde planning te signaleren. */
 function reg_fingerprint(array $regs): string
 {
     $s = '';
     foreach ($regs as $r) $s .= $r['id'] . ':' . $r['role'] . ':' . $r['course'] . ':' . $r['updated_at'] . '|';
     return substr(hash('sha256', $s), 0, 16);
+}
+
+function program_fingerprint(array $program): string
+{
+    return substr(hash('sha256', json_encode(array_map(fn($i) => [$i['id'], $i['mode']], $program))), 0, 16);
 }

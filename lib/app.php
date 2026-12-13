@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 if (!defined('RD')) { http_response_code(403); exit; }
 
-const COURSES = ['voor' => 'Voorgerecht', 'hoofd' => 'Hoofdgerecht', 'na' => 'Nagerecht'];
 
 /* ---------- configuratie ---------- */
 // Alle instellingen staan in de database (tabel kv, sleutel "settings") en worden via de
@@ -11,7 +10,61 @@ const COURSES = ['voor' => 'Voorgerecht', 'hoofd' => 'Hoofdgerecht', 'na' => 'Na
 
 date_default_timezone_set(getenv('TZ') ?: 'Europe/Amsterdam');
 
-const PROGRAM_KEYS = ['aperitief', 'voor', 'hoofd', 'na', 'borrel', 'einde'];
+/**
+ * Programma: lijst onderdelen in tijdvolgorde. mode = 'tafels' (deelnemers verdeeld over kookduo's)
+ * of 'samen' (iedereen op één adres: verzorgd door een kookduo, of op de opgegeven locatie).
+ */
+function default_program(): array
+{
+    return [
+        ['id' => 'aperitief', 'name' => 'Aperitief',          'time' => '19:00', 'mode' => 'samen',  'location' => ''],
+        ['id' => 'voor',      'name' => 'Voorgerecht',        'time' => '19:30', 'mode' => 'tafels', 'location' => ''],
+        ['id' => 'hoofd',     'name' => 'Hoofdgerecht',       'time' => '20:30', 'mode' => 'tafels', 'location' => ''],
+        ['id' => 'na',        'name' => 'Nagerecht',          'time' => '21:45', 'mode' => 'tafels', 'location' => ''],
+        ['id' => 'borrel',    'name' => 'Afsluitende borrel', 'time' => '22:30', 'mode' => 'samen',  'location' => ''],
+    ];
+}
+
+/** Zet een programma uit een oudere versie (vaste sleutels) om naar de lijstvorm. */
+function normalize_settings(array $c): array
+{
+    $p = $c['program'] ?? null;
+    if (is_array($p) && isset($p['voor']) && !isset($p[0])) {
+        $list = default_program();
+        foreach ($list as &$it) {
+            $it['time'] = $p[$it['id']] ?? $it['time'];
+            if ($it['id'] === 'aperitief') $it['location'] = (string)($c['aperitief_location'] ?? '');
+            if ($it['id'] === 'borrel') $it['location'] = (string)($c['borrel_location'] ?? '');
+        }
+        unset($it);
+        $c['program'] = $list;
+        $c['end_time'] = $p['einde'] ?? $c['end_time'];
+    }
+    unset($c['aperitief_location'], $c['borrel_location']);
+    return $c;
+}
+
+function program(): array
+{
+    return cfg('program') ?: default_program();
+}
+
+/** id => naam van alle programmaonderdelen */
+function courses(): array
+{
+    return array_column(program(), 'name', 'id');
+}
+
+function program_item(string $id): ?array
+{
+    foreach (program() as $it) if ($it['id'] === $id) return $it;
+    return null;
+}
+
+function lc_first(string $s): string
+{
+    return function_exists('mb_strtolower') ? mb_strtolower(mb_substr($s, 0, 1)) . mb_substr($s, 1) : lcfirst($s);
+}
 
 function settings_defaults(): array
 {
@@ -21,9 +74,10 @@ function settings_defaults(): array
         'deadline'           => '',
         'intro'              => "Samen met de buren eten in drie gangen, elke gang aan een andere tafel en met ander gezelschap. Elk kookduo verzorgt één gang bij zich thuis voor een aantal gasten; de andere twee gangen schuif je zelf ergens aan. Wie bij wie eet, hoor je pas op de avond zelf via de appgroep.",
         'streets'            => [],
-        'program'            => ['aperitief' => '19:00', 'voor' => '19:30', 'hoofd' => '20:30', 'na' => '21:45', 'borrel' => '22:30', 'einde' => '23:15'],
-        'aperitief_location' => '',
-        'borrel_location'    => '',
+        'program'            => default_program(),
+        'end_time'           => '23:15',
+        'show_program'       => true,
+        'course_pref'        => true,
         'contact'            => '',
         'base_url'           => '',
         'split_partners'     => true,
@@ -44,7 +98,7 @@ function settings(?array $replace = null): array
     }
     if ($c === null) {
         $j = kv_get('settings');
-        $c = array_replace(settings_defaults(), $j ? (json_decode($j, true) ?: []) : []);
+        $c = normalize_settings(array_replace(settings_defaults(), $j ? (json_decode($j, true) ?: []) : []));
     }
     return $c;
 }
@@ -276,36 +330,29 @@ function code_fingerprint(): string
 }
 
 /**
- * Toegang via ?e=..&t=.. (gedeelde codes uit de straatapp) of ?r=.. (persoonlijke wijzigingslink).
+ * Toegang via ?e=..&t=.. (gedeelde codes uit de straatapp).
  * Geldige toegang -> sessie + redirect naar schone URL zonder codes. Ongeldig -> 404.
  */
 function gate_public(): void
 {
     start_session('rd_s');
     if (!is_installed()) not_found();
-    $hasParams = isset($_GET['e']) || isset($_GET['t']) || isset($_GET['r']);
+    $hasParams = isset($_GET['e']) || isset($_GET['t']);
 
     if ($hasParams) {
         if (rl_blocked('gate', 10, 3600)) { http_response_code(429); exit('Te veel pogingen. Probeer het later opnieuw.'); }
-        $e = $_GET['e'] ?? null; $t = $_GET['t'] ?? null; $r = $_GET['r'] ?? null;
-        $ok = false; $regId = null;
+        $e = $_GET['e'] ?? null; $t = $_GET['t'] ?? null;
+        $ok = false;
 
         if (is_string($e) && is_string($t) && is_installed()) {
             $okE = hash_equals((string)cfg('code_e'), $e);
             $okT = hash_equals((string)cfg('code_t'), $t);
             $ok = $okE && $okT;
         }
-        if (!$ok && is_string($r) && preg_match('/^[a-f0-9]{32}$/', $r)) {
-            $s = db()->prepare('SELECT id FROM registrations WHERE edit_hash = ?');
-            $s->execute([hash('sha256', $r)]);
-            $regId = $s->fetchColumn() ?: null;
-            $ok = $regId !== null;
-        }
         if (!$ok) { rl_fail('gate', 3600); not_found(); }
 
         session_regenerate_id(true);
         $_SESSION['access'] = code_fingerprint();
-        if ($regId !== null) $_SESSION['reg'] = (int)$regId;
         redirect(self_path());
     }
 
@@ -385,7 +432,7 @@ function validate_registration(array $in, ?int $ownId): array
         if ($v[$k] !== '' && !preg_match('/^[0-9 +\-()]{8,20}$/', $v[$k])) $err[] = 'Vul een geldig telefoonnummer in (of laat leeg).';
     }
     $v['course_pref'] = (string)($in['course_pref'] ?? '');
-    if (!in_array($v['course_pref'], ['', 'voor', 'hoofd', 'na'], true)) $v['course_pref'] = '';
+    if (!cfg('course_pref') || !array_key_exists($v['course_pref'], courses())) $v['course_pref'] = '';
     $v['remarks'] = trim((string)($in['remarks'] ?? ''));
     if (str_len($v['remarks']) > 1000) $err[] = 'Opmerkingen: max. 1000 tekens.';
     if (empty($in['consent'])) $err[] = 'Geef toestemming voor het gebruik van jullie gegevens.';
@@ -424,9 +471,9 @@ nav a{margin-right:14px;color:var(--acc);font-weight:600}pre{white-space:pre-wra
 .inline{display:inline}.scroll{overflow-x:auto}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
 fieldset{border:1px solid var(--line);border-radius:8px;padding:6px 14px 14px;margin:14px 0}legend{font-weight:700;padding:0 6px}
-.times{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}@media(max-width:560px){.times{grid-template-columns:1fr 1fr}}
+.prog-grid{display:grid;grid-template-columns:2fr 1fr 2fr;gap:10px}@media(max-width:560px){.prog-grid{grid-template-columns:1fr}}.prog-row{margin:10px 0;padding:6px 14px 10px}
 CSS;
-    if ($bg) $css .= "\nbody{background:#2b2b2b url('bg.php') center/cover fixed}main{background:rgba(250,250,247,.95);border-radius:14px;margin:24px auto 40px;box-shadow:0 8px 30px rgba(0,0,0,.25)}";
+    if ($bg) $css .= "\nbody{background:#2b2b2b url('bg.php') center/cover fixed}main{background:rgba(250,250,247,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-radius:14px;margin:24px auto 40px;box-shadow:0 8px 30px rgba(0,0,0,.25)}.card{background:rgba(255,255,255,.62)}input[type=text],input[type=tel],select,textarea{background:rgba(255,255,255,.85)}";
     echo '<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
         . '<meta name="robots" content="noindex,nofollow"><title>' . h($title) . '</title>'
         . '<style nonce="' . h($nonce) . '">' . $css . '</style></head><body>' . $body . '</body></html>';
@@ -434,12 +481,11 @@ CSS;
 
 function program_rows(): array
 {
-    $p = cfg('program');
-    return [
-        [$p['aperitief'], 'Aperitief', cfg('aperitief_location')],
-        [$p['voor'], 'Voorgerecht', 'bij een van de kookkoppels'],
-        [$p['hoofd'], 'Hoofdgerecht', 'bij een ander kookkoppel'],
-        [$p['na'], 'Nagerecht', 'bij weer een ander kookkoppel'],
-        [$p['borrel'], 'Afsluitende borrel', trim(cfg('borrel_location') . ', tot ca. ' . $p['einde'], ', ')],
-    ];
+    $rows = [];
+    foreach (program() as $it) {
+        $where = $it['mode'] === 'tafels' ? 'aan tafel bij een van de kookduo\'s' : ($it['location'] !== '' ? $it['location'] : 'gezamenlijk; de locatie hoor je via de appgroep');
+        $rows[] = [$it['time'], $it['name'], $where];
+    }
+    $rows[] = [(string)cfg('end_time'), 'Einde', 'rond deze tijd sluiten we af'];
+    return $rows;
 }

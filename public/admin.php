@@ -46,7 +46,7 @@ if (!is_installed()) {
     page('Installatie', '<main><h1>Running dinner installeren</h1>'
         . '<p>Vul de gegevens in. Alles is later aan te passen onder Instellingen.</p>'
         . ($errs ? '<div class="err"><ul><li>' . implode('</li><li>', array_map('h', $errs)) . '</li></ul></div>' : '')
-        . settings_form($cur, true, 'install') . '</main>', $nonce);
+        . settings_form($cur, true, 'install', $nonce) . '</main>', $nonce);
     exit;
 }
 
@@ -95,7 +95,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($a === 'logout') { $_SESSION = []; session_destroy(); redirect(self_path()); }
     if ($a === 'update_reg') {
         $role = in_array($_POST['role'] ?? '', ['kook', 'gast'], true) ? $_POST['role'] : 'kook';
-        $course = in_array($_POST['course'] ?? '', ['', 'voor', 'hoofd', 'na'], true) ? $_POST['course'] : '';
+        $course = (string)($_POST['course'] ?? '');
+        if (!array_key_exists($course, courses())) $course = '';
         if ($role === 'gast') $course = '';
         db()->prepare('UPDATE registrations SET role=?, course=?, updated_at=? WHERE id=?')
             ->execute([$role, $course, date('c'), (int)($_POST['id'] ?? 0)]);
@@ -107,7 +108,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if ($a === 'plan') {
         $seed = trim((string)($_POST['seed'] ?? ''));
-        $res = plan_run(all_registrations(), [
+        $res = plan_run(all_registrations(), program(), [
             'restarts' => min(30, (int)($_POST['restarts'] ?? 8)),
             'iterations' => min(200000, (int)($_POST['iterations'] ?? 40000)),
             'seed' => $seed === '' ? random_int(1, 999999) : (int)$seed,
@@ -175,8 +176,10 @@ if ($p === 'export') {
 $regs = all_registrations();
 $byId = array_column($regs, null, 'id');
 $plan = ($j = kv_get('plan')) ? json_decode($j, true) : null;
-$planStale = $plan && ($plan['reg_fingerprint'] ?? '') !== reg_fingerprint($regs);
+$planStale = $plan && (($plan['reg_fingerprint'] ?? '') !== reg_fingerprint($regs) || ($plan['program_fingerprint'] ?? '') !== program_fingerprint(program()));
 $planBroken = false;
+if ($plan && !isset($plan['samen'])) $planBroken = true;   // verdeling uit een oudere versie
+if ($plan) foreach ($plan['samen'] ?? [] as $ids) foreach ($ids as $id) if (!isset($byId[$id])) $planBroken = true;
 if ($plan) foreach ($plan['rounds'] as $tables) foreach ($tables as $t) {
     if (!isset($byId[$t['host']])) $planBroken = true;
     foreach ($t['guests'] as $g) if (!isset($byId[$g[0]])) $planBroken = true;
@@ -200,7 +203,7 @@ ob_start();
   <?php if ($notice): ?><div class="ok"><?= h($notice) ?></div><?php endif; ?>
   <?php if ($error): ?><div class="err"><?= h($error) ?></div><?php endif; ?>
   <?php if ($plan && ($planStale || $planBroken) && $p !== 'regs'): ?>
-    <div class="warn">Inschrijvingen zijn gewijzigd na het maken van de verdeling<?= $planBroken ? ' (en er ontbreken deelnemers)' : '' ?>. Maak een nieuwe verdeling.</div>
+    <div class="warn">Inschrijvingen of programma zijn gewijzigd na het maken van de verdeling<?= $planBroken ? ' (en er ontbreken deelnemers)' : '' ?>. Maak een nieuwe verdeling.</div>
   <?php endif; ?>
 
 <?php if ($p === 'regs'): ?>
@@ -221,11 +224,11 @@ ob_start();
       <td><?= h(addr($r)) ?></td>
       <td><?= h($r['diet1'] ?: '–') ?><br><?= h($r['diet2'] ?: '–') ?></td>
       <td><?= h($r['phone1'] ?: '–') ?><br><?= h($r['phone2'] ?: '–') ?></td>
-      <td><?= h(COURSES[$r['course_pref']] ?? '–') ?></td>
+      <td><?= h(courses()[$r['course_pref']] ?? '–') ?></td>
       <td><?= nl2br(h($r['remarks'])) ?></td>
       <td><form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="update_reg"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
         <select name="role"><option value="kook"<?= $r['role'] === 'kook' ? ' selected' : '' ?>>kookt</option><option value="gast"<?= $r['role'] === 'gast' ? ' selected' : '' ?>>alleen gast</option></select>
-        <select name="course"><option value="">gang: automatisch</option><?php foreach (COURSES as $k => $l): ?><option value="<?= $k ?>"<?= $r['course'] === $k ? ' selected' : '' ?>>vast: <?= h($l) ?></option><?php endforeach; ?></select>
+        <select name="course"><option value="">onderdeel: automatisch</option><?php foreach (courses() as $k => $l): ?><option value="<?= $k ?>"<?= $r['course'] === $k ? ' selected' : '' ?>>vast: <?= h($l) ?></option><?php endforeach; ?></select>
         <button class="small">Opslaan</button></form></td>
       <td><form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="delete_reg"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
         <label class="hint"><input type="checkbox" name="confirm" value="1" required> zeker</label><button class="small sec">Verwijder</button></form></td>
@@ -242,20 +245,22 @@ ob_start();
   <?php if ($plan && !$planBroken): $s = $plan['stats']; ?>
     <div class="card">
       <strong>Verdeling van <?= h($plan['created']) ?></strong> (seed <?= (int)$plan['seed'] ?>)<br>
-      Kookduo's per gang: voor <?= $s['per_gang']['voor'] ?>, hoofd <?= $s['per_gang']['hoofd'] ?>, na <?= $s['per_gang']['na'] ?> ·
+      Kookduo's per tafelronde: <?= h(implode(', ', array_map(fn($id, $n) => (courses()[$id] ?? $id) . ' ' . $n, array_keys($s['per_gang']), $s['per_gang']))) ?> ·
       Paren die elkaar &gt;1× treffen: <strong><?= $s['herhaalde_ontmoetingen'] ?></strong> <span class="mut">(theoretisch minimum bij deze tafelindeling ≈ <?= (int)($s['ondergrens_herhalingen'] ?? 0) ?>)</span> ·
       Partners samen als gast: <strong><?= $s['partners_samen_als_gast'] ?></strong> ·
       Unieke ontmoetingen p.p.: gem. <?= $s['gem_unieke_ontmoetingen'] ?>, min. <?= $s['min_unieke_ontmoetingen'] ?>
     </div>
     <div class="grid">
-    <?php foreach ($plan['rounds'] as $course => $tables): ?>
-      <div class="card"><h2><?= h(COURSES[$course]) ?> – <?= h(cfg('program')[$course]) ?></h2>
-      <?php foreach ($tables as $t): $hr = $byId[$t['host']]; ?>
+    <?php foreach (program() as $it): ?>
+      <div class="card"><h2><?= h($it['name']) ?> – <?= h($it['time']) ?></h2>
+      <?php if ($it['mode'] === 'samen'): ?>
+        <p><?= h(samen_location($it, $plan, $byId)) ?></p>
+      <?php else: foreach ($plan['rounds'][$it['id']] ?? [] as $t): $hr = $byId[$t['host']]; ?>
         <p><strong><?= h(host_label($hr)) ?></strong> <span class="mut">(<?= count($t['guests']) + 2 ?> aan tafel)</span><br>
         <?php foreach ($t['guests'] as $g): $d = person_diet($byId, $g); ?>
           <?= h(person_name($byId, $g)) ?><?= $d !== '' ? ' <span class="mut">– ' . h($d) . '</span>' : '' ?><br>
         <?php endforeach; ?></p>
-      <?php endforeach; ?></div>
+      <?php endforeach; endif; ?></div>
     <?php endforeach; ?>
     </div>
   <?php endif; ?>
@@ -264,7 +269,7 @@ ob_start();
   <?php if (!$plan || $planBroken): ?><p>Maak eerst een verdeling.</p><?php else:
     $items = $p === 'msg'
       ? array_map(fn($m) => [$m[0] . ' – versturen: ' . $m[1], $m[2]], whatsapp_messages($plan, $byId))
-      : array_map(fn($b) => [host_label($b[0]) . ' – ' . COURSES[$b[1]], $b[3]], cook_briefings($plan, $byId));
+      : array_map(fn($b) => [host_label($b[0]) . ' – ' . (courses()[$b[1]] ?? $b[1]), $b[2]], cook_briefings($plan, $byId));
     foreach ($items as $i => [$head, $txt]): ?>
       <div class="card"><strong><?= h($head) ?></strong> <button class="small sec copy" data-target="m<?= $i ?>">Kopieer</button>
         <pre id="m<?= $i ?>"><?= h($txt) ?></pre></div>
@@ -280,7 +285,7 @@ ob_start();
     <form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="action" value="rotate_all"><button class="small sec">Nieuwe link (beide codes)</button></form>
     <p class="hint">Gebruik een nieuwe link als de huidige buiten de straat is gedeeld. Bestaande inschrijvingen en persoonlijke wijzigingslinks blijven werken.</p>
   </div>
-  <?= settings_form(settings(), false, 'settings') ?>
+  <?= settings_form(settings(), false, 'settings', $nonce) ?>
 
 <?php elseif ($p === 'wipe'): ?>
   <form method="post" class="card"><?= csrf_field() ?><input type="hidden" name="action" value="wipe">

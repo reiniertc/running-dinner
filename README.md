@@ -7,10 +7,12 @@ PHP 8.4 + SQLite in één Docker-container. Geen externe diensten, geen JavaScri
 ## Functies
 
 - Inschrijven met twee namen, straat (keuzelijst), huisnummer, dieetwensen en mobiel per persoon, voorkeursgang, opmerkingen
-- Persoonlijke link om tot de deadline te wijzigen of af te melden
-- Verdeling: elk duo kookt één gang, partners als gast aan verschillende tafels, zo min mogelijk herhaalde ontmoetingen (simulated annealing, toont het theoretische minimum)
+- Wijzigen of afmelden via de organisatie (geen persoonlijke links in omloop)
+- Instelbaar programma: onderdelen toevoegen met naam en tijd, elk "aan tafels" (verdeeld over kookduo's) of "gezamenlijk" (één adres: verzorgd door een kookduo of op een vaste locatie)
+- Verdeling: elk kookduo verzorgt één onderdeel, partners als gast aan verschillende tafels, zo min mogelijk herhaalde ontmoetingen (simulated annealing, toont het theoretische minimum)
+- Optioneel: programma tonen, voorkeur opgeven voor het te verzorgen onderdeel
 - App-berichten per ronde met verzendtijd, kokbriefjes met anonieme dieetwensen, CSV-export
-- Installatiewizard en instellingenpagina: organisatoren, programma, straten, introductietekst, achtergrondafbeelding
+- Installatiewizard en instellingenpagina: organisatoren, programma, straten, introductietekst, achtergrondafbeelding (formulier semi-transparant erover)
 
 ## Installatie
 
@@ -76,10 +78,8 @@ Gebruik `-u www-data`, anders ontstaan bestanden in het datavolume die Apache ni
 - Ongeldig of geen code → kale **404**: de pagina verraadt niet dat ze bestaat.
 - Sessies zijn gekoppeld aan de huidige codes: na rotatie vervallen alle open sessies.
 
-**2. Persoonlijke wijzigingslink**
-- Na inschrijving één keer getoond: `?r=<32 hex>` (128 bit). Opgeslagen als SHA-256.
-- Geeft alleen toegang tot de eigen inschrijving; werkt ook na rotatie van de codes.
-- Wijzigen en afmelden kan tot de deadline (server-side gecontroleerd).
+**2. Geen persoonlijke links**
+- Na inschrijving kan een duo binnen dezelfde browsersessie nog wijzigen; daarna via de organisatie. Er gaan geen extra toegangslinks rond.
 
 **3. Brute force en spam**
 - Rate limit per IP: 10 foute codes per uur (daarna 429), 5 foute beheerlogins per 15 min; 0,4 s vertraging per fout.
@@ -114,18 +114,19 @@ Gebruik `-u www-data`, anders ontstaan bestanden in het datavolume die Apache ni
 
 ## Verdeling
 
-- Elk kookduo kookt één gang thuis; in de andere gangen zijn beide personen los gast, **aan verschillende tafels** (`split_partners`).
-- Duo's met rol "alleen gast" koken niet (bijv. wie het aperitief of de borrel verzorgt).
-- Gangen: eerst vaste toewijzing (beheer), dan voorkeur van het duo, daarna gelijk verdeeld (bij een rest eerst extra tafel bij hoofd-, dan voorgerecht).
-- Tafels per gang zo gelijk mogelijk. Simulated annealing minimaliseert herhaalde ontmoetingen; meerdere herstarts, beste wint. Een seed maakt de uitkomst reproduceerbaar.
+- Elk kookduo verzorgt één programmaonderdeel thuis; bij de overige tafelrondes zijn beide personen los gast, **aan verschillende tafels** (instelling "partners splitsen").
+- **Gezamenlijke onderdelen** (bijv. aperitief, borrel): verzorgd door de vast ingedeelde duo's, anders door één duo met die voorkeur, anders op de locatie uit de instellingen. Er blijven altijd genoeg duo's over voor de tafelrondes.
+- **Tafelrondes**: de overige kookduo's worden gelijk verdeeld (vast > voorkeur > willekeurig).
+- Duo's met rol "alleen gast" verzorgen niets.
+- Simulated annealing minimaliseert herhaalde ontmoetingen aan tafel; meerdere herstarts, beste wint. Een seed maakt de uitkomst reproduceerbaar.
 - Het beheerscherm toont het aantal paren dat elkaar vaker dan één keer treft en het theoretische minimum voor de tafelindeling. Grote tafels geven onvermijdelijk herhalingen.
-- Na wijzigingen in inschrijvingen waarschuwt het beheer dat de verdeling verouderd is.
+- Na wijzigingen in inschrijvingen of programma waarschuwt het beheer dat de verdeling verouderd is.
 - Gebruik unieke roepnamen: dubbele namen worden gesignaleerd, omdat ze in de app-berichten niet te onderscheiden zijn.
 
 ## Werkwijze rond het event
 
 1. Installeren, instellingen invullen, link in de straatapp delen.
-2. Beheer: duo's die niet koken op "alleen gast" (bijv. wie het aperitief verzorgt); eventueel vaste gangen.
+2. Beheer: duo's die niets verzorgen op "alleen gast"; eventueel vaste onderdelen (bijv. wie het aperitief verzorgt).
 3. Na de deadline: verdeling maken, controleren, zo nodig opnieuw met een andere seed.
 4. Kokbriefjes (gang, aantal gasten, anonieme dieetwensen) een paar dagen vooraf sturen.
 5. Appgroep aanmaken met de telefoonnummers uit beheer/CSV.

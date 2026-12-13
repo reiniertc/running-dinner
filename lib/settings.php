@@ -97,10 +97,9 @@ function store_background(array $file): array
 
 /* ---------- formulier instellingen (installatie en beheer) ---------- */
 
-function settings_form(array $s, bool $install, string $action): string
+function settings_form(array $s, bool $install, string $action, string $nonce): string
 {
     $v = fn(string $k) => h((string)($s[$k] ?? ''));
-    $p = $s['program'];
     $o = '<form method="post" enctype="multipart/form-data" class="card">' . csrf_field()
         . '<input type="hidden" name="action" value="' . h($action) . '">'
         . '<input type="hidden" name="MAX_FILE_SIZE" value="' . BG_MAX_BYTES . '">';
@@ -122,13 +121,35 @@ function settings_form(array $s, bool $install, string $action): string
     $o .= '<fieldset><legend>Straten</legend><p class="hint">Eén straat per regel; deelnemers kiezen hieruit.</p>'
         . '<textarea name="streets" rows="4" required>' . h(implode("\n", $s['streets'])) . '</textarea></fieldset>';
 
-    $labels = ['aperitief' => 'Aperitief', 'voor' => 'Voorgerecht', 'hoofd' => 'Hoofdgerecht', 'na' => 'Nagerecht', 'borrel' => 'Afsluitende borrel', 'einde' => 'Einde'];
-    $o .= '<fieldset><legend>Programma</legend><div class="times">';
-    foreach ($labels as $k => $l) $o .= '<div><label>' . h($l) . '</label><input type="time" name="program[' . $k . ']" required value="' . h((string)($p[$k] ?? '')) . '"></div>';
-    $o .= '</div><label>Locatie aperitief <span class="hint">(bijv. "bij Anna en Bram op Eikenlaan 1")</span></label><input type="text" name="aperitief_location" maxlength="150" value="' . $v('aperitief_location') . '">'
-        . '<label>Locatie afsluitende borrel</label><input type="text" name="borrel_location" maxlength="150" value="' . $v('borrel_location') . '">'
+
+    $row = function ($i, array $it): string {
+        $sel = fn($m) => ($it['mode'] ?? 'tafels') === $m ? ' selected' : '';
+        return '<div class="prog-row card">'
+            . '<input type="hidden" name="program[' . $i . '][id]" value="' . h((string)($it['id'] ?? '')) . '">'
+            . '<div class="prog-grid">'
+            . '<div><label>Naam</label><input type="text" name="program[' . $i . '][name]" maxlength="40" value="' . h((string)($it['name'] ?? '')) . '"></div>'
+            . '<div><label>Tijd</label><input type="time" name="program[' . $i . '][time]" value="' . h((string)($it['time'] ?? '')) . '"></div>'
+            . '<div><label>Soort</label><select name="program[' . $i . '][mode]"><option value="tafels"' . $sel('tafels') . '>Aan tafels (verdeeld)</option><option value="samen"' . $sel('samen') . '>Gezamenlijk (één adres)</option></select></div>'
+            . '</div>'
+            . '<label>Locatie <span class="hint">(alleen bij gezamenlijk, als geen kookduo dit verzorgt; bijv. "bij Anna en Bram op Eikenlaan 1")</span></label>'
+            . '<input type="text" name="program[' . $i . '][location]" maxlength="150" value="' . h((string)($it['location'] ?? '')) . '">'
+            . '<label class="hint"><input type="checkbox" name="program[' . $i . '][remove]" value="1"> verwijderen</label>'
+            . '</div>';
+    };
+    $o .= '<fieldset><legend>Programma</legend><p class="hint">Onderdelen worden bij opslaan op tijd gesorteerd. "Aan tafels": deelnemers worden verdeeld over kookduo\'s. "Gezamenlijk": iedereen op één adres, verzorgd door een kookduo of op de opgegeven locatie.</p>'
+        . '<div id="prog-rows">';
+    $prog = array_values($s['program']);
+    foreach ($prog as $i => $it) $o .= $row($i, $it);
+    $o .= '</div><template id="prog-tpl">' . $row('__i__', ['mode' => 'tafels']) . '</template>'
+        . '<p><button type="button" class="small sec" id="prog-add" data-next="' . count($prog) . '">+ Onderdeel toevoegen</button></p>'
+        . '<div class="row"><div><label>Einde van de avond</label><input type="time" name="end_time" required value="' . $v('end_time') . '"></div></div>'
+        . '<label><input type="checkbox" name="show_program" value="1"' . ($s['show_program'] ? ' checked' : '') . '> <span class="hint">Programma tonen op de inschrijfpagina</span></label>'
+        . '<label><input type="checkbox" name="course_pref" value="1"' . ($s['course_pref'] ? ' checked' : '') . '> <span class="hint">Deelnemers kunnen een voorkeur opgeven voor het onderdeel dat ze verzorgen</span></label>'
         . '<label><input type="checkbox" name="split_partners" value="1"' . ($s['split_partners'] ? ' checked' : '') . '> <span class="hint">Partners als gast steeds aan verschillende tafels</span></label>'
-        . '</fieldset>';
+        . '</fieldset>'
+        . '<script nonce="' . h($nonce) . '">document.getElementById("prog-add").addEventListener("click",function(){var b=this,n=+b.dataset.next;'
+        . 'var t=document.getElementById("prog-tpl").innerHTML.split("__i__").join(String(n));'
+        . 'document.getElementById("prog-rows").insertAdjacentHTML("beforeend",t);b.dataset.next=n+1;});</script>';
 
     $o .= '<fieldset><legend>Achtergrondafbeelding</legend><p class="hint">JPEG of PNG, max. 5 MB. Locatie- en cameragegevens worden verwijderd.</p>'
         . '<input type="file" name="background" accept="image/jpeg,image/png">'
@@ -162,8 +183,8 @@ function settings_apply(array $in, array $files, array $cur, bool $install): arr
     $s['event_date'] = $txt('event_date', 60);
     $s['contact'] = $txt('contact', 200);
     $s['intro'] = mb_substr(trim((string)($in['intro'] ?? '')), 0, 2000);
-    $s['aperitief_location'] = $txt('aperitief_location', 150);
-    $s['borrel_location'] = $txt('borrel_location', 150);
+    $s['show_program'] = !empty($in['show_program']);
+    $s['course_pref'] = !empty($in['course_pref']);
     $s['split_partners'] = !empty($in['split_partners']);
 
     $dl = trim((string)($in['deadline'] ?? ''));
@@ -179,17 +200,31 @@ function settings_apply(array $in, array $files, array $cur, bool $install): arr
     if (!$streets || count($streets) > 30) $err[] = 'Vul 1 tot 30 straten in.';
     $s['streets'] = $streets;
 
+    $timeOk = fn($t) => (bool)preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', (string)$t);
+    $known = array_column($cur['program'] ?? [], 'id');
     $prog = [];
-    foreach (PROGRAM_KEYS as $k) {
-        $t = (string)($in['program'][$k] ?? '');
-        if (!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $t)) { $err[] = 'Ongeldige tijd in het programma.'; break; }
-        $prog[$k] = $t;
+    foreach ((array)($in['program'] ?? []) as $row) {
+        if (!is_array($row) || !empty($row['remove'])) continue;
+        $name = mb_substr(trim((string)($row['name'] ?? '')), 0, 40);
+        $time = (string)($row['time'] ?? '');
+        if ($name === '' && $time === '') continue;
+        if ($name === '' || !$timeOk($time)) { $err[] = 'Elk programmaonderdeel heeft een naam en een geldige tijd nodig.'; continue; }
+        $id = (string)($row['id'] ?? '');
+        if (!in_array($id, $known, true)) $id = 'p' . bin2hex(random_bytes(3));
+        $prog[] = ['id' => $id, 'name' => $name, 'time' => $time,
+                   'mode' => ($row['mode'] ?? '') === 'samen' ? 'samen' : 'tafels',
+                   'location' => mb_substr(trim((string)($row['location'] ?? '')), 0, 150)];
     }
-    if (count($prog) === count(PROGRAM_KEYS)) {
-        $seq = array_values(array_map(fn($t) => (int)substr($t, 0, 2) * 60 + (int)substr($t, 3), $prog));
-        for ($i = 1; $i < count($seq); $i++) if ($seq[$i] <= $seq[$i - 1]) { $err[] = 'De tijden in het programma moeten oplopen.'; break; }
-        $s['program'] = $prog;
-    }
+    usort($prog, fn($a, $b) => strcmp($a['time'], $b['time']));
+    $times = array_column($prog, 'time');
+    if (count($times) !== count(array_unique($times))) $err[] = 'Twee programmaonderdelen hebben dezelfde tijd.';
+    if (!array_filter($prog, fn($i) => $i['mode'] === 'tafels')) $err[] = 'Het programma heeft minimaal één onderdeel "aan tafels" nodig.';
+    if (count($prog) > 12) $err[] = 'Maximaal 12 programmaonderdelen.';
+    $end = (string)($in['end_time'] ?? '');
+    if (!$timeOk($end)) $err[] = 'Ongeldige eindtijd.';
+    elseif ($prog && strcmp($end, end($times)) <= 0) $err[] = 'De eindtijd moet na het laatste programmaonderdeel liggen.';
+    $s['program'] = $prog ?: $cur['program'];
+    $s['end_time'] = $end;
 
     // organisatoren
     $admins = [];

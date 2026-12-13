@@ -130,13 +130,14 @@ function settings_form(array $s, bool $install, string $action, string $nonce): 
             . '<div><label>Naam</label><input type="text" name="program[' . $i . '][name]" maxlength="40" value="' . h((string)($it['name'] ?? '')) . '"></div>'
             . '<div><label>Tijd</label><input type="time" name="program[' . $i . '][time]" value="' . h((string)($it['time'] ?? '')) . '"></div>'
             . '<div><label>Soort</label><select name="program[' . $i . '][mode]"><option value="tafels"' . $sel('tafels') . '>Aan tafels (verdeeld)</option><option value="samen"' . $sel('samen') . '>Gezamenlijk (één adres)</option></select></div>'
+            . '<div><label>Max. aan tafel <span class="hint">(incl. kokers)</span></label><input type="number" min="3" max="20" name="program[' . $i . '][size]" value="' . (int)($it['size'] ?? 6) . '"></div>'
             . '</div>'
             . '<label>Locatie <span class="hint">(alleen bij gezamenlijk, als geen kookduo dit verzorgt; bijv. "bij Anna en Bram op Eikenlaan 1")</span></label>'
             . '<input type="text" name="program[' . $i . '][location]" maxlength="150" value="' . h((string)($it['location'] ?? '')) . '">'
             . '<label class="hint"><input type="checkbox" name="program[' . $i . '][remove]" value="1"> verwijderen</label>'
             . '</div>';
     };
-    $o .= '<fieldset><legend>Programma</legend><p class="hint">Onderdelen worden bij opslaan op tijd gesorteerd. "Aan tafels": deelnemers worden verdeeld over kookduo\'s. "Gezamenlijk": iedereen op één adres, verzorgd door een kookduo of op de opgegeven locatie.</p>'
+    $o .= '<fieldset><legend>Programma</legend><p class="hint">Onderdelen worden bij opslaan op tijd gesorteerd. "Max. aan tafel" geldt voor tafelrondes en telt het kokende duo mee: bij 6 ontvangt een duo 4 gasten. "Aan tafels": deelnemers worden verdeeld over kookduo\'s. "Gezamenlijk": iedereen op één adres, verzorgd door een kookduo of op de opgegeven locatie.</p>'
         . '<div id="prog-rows">';
     $prog = array_values($s['program']);
     foreach ($prog as $i => $it) $o .= $row($i, $it);
@@ -213,7 +214,9 @@ function settings_apply(array $in, array $files, array $cur, bool $install): arr
         if (!in_array($id, $known, true)) $id = 'p' . bin2hex(random_bytes(3));
         $prog[] = ['id' => $id, 'name' => $name, 'time' => $time,
                    'mode' => ($row['mode'] ?? '') === 'samen' ? 'samen' : 'tafels',
-                   'location' => mb_substr(trim((string)($row['location'] ?? '')), 0, 150)];
+                   'location' => mb_substr(trim((string)($row['location'] ?? '')), 0, 150),
+                   'size' => (int)($row['size'] ?? 6)];
+        if ($prog[count($prog) - 1]['size'] < 3 || $prog[count($prog) - 1]['size'] > 20) { $err[] = "Max. aan tafel bij $name: tussen 3 en 20."; }
     }
     usort($prog, fn($a, $b) => strcmp($a['time'], $b['time']));
     $times = array_column($prog, 'time');

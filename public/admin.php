@@ -213,7 +213,11 @@ ob_start();
     $dups = array_keys(array_filter(array_count_values(array_map(fn($x) => function_exists('mb_strtolower') ? mb_strtolower($x) : strtolower($x), $names)), fn($c) => $c > 1));
     $cookN = count(array_filter($regs, fn($r) => $r['role'] === 'kook'));
   ?>
-  <p><?= count($regs) ?> duo's, <?= 2 * count($regs) ?> personen, <?= $cookN ?> kookduo's. Inschrijving <?= registration_open() ? 'open tot ' . h(deadline_label()) : 'gesloten' ?>.</p>
+  <?php
+    $needCooks = 0;
+    foreach (program() as $it) if ($it['mode'] === 'tafels') $needCooks += (int)ceil(2 * count($regs) / max(3, (int)$it['size']));
+  ?>
+  <p><?= count($regs) ?> duo's, <?= 2 * count($regs) ?> personen, <?= $cookN ?> kookduo's (minimaal <?= $needCooks ?> nodig voor de tafelrondes bij de ingestelde tafelgrootte). Inschrijving <?= registration_open() ? 'open tot ' . h(deadline_label()) : 'gesloten' ?>.</p>
   <?php if ($dups): ?><div class="warn">Dubbele namen: <?= h(implode(', ', $dups)) ?>. In de app-berichten zijn deze niet te onderscheiden; pas de naam aan (bijv. "Mark B.").</div><?php endif; ?>
   <div class="card scroll"><table>
     <tr><th>#</th><th>Namen</th><th>Adres</th><th>Dieet</th><th>Mobiel</th><th>Voorkeur</th><th>Opmerkingen</th><th>Rol / vaste gang</th><th></th></tr>
@@ -256,7 +260,7 @@ ob_start();
       <?php if ($it['mode'] === 'samen'): ?>
         <p><?= h(samen_location($it, $plan, $byId)) ?></p>
       <?php else: foreach ($plan['rounds'][$it['id']] ?? [] as $t): $hr = $byId[$t['host']]; ?>
-        <p><strong><?= h(host_label($hr)) ?></strong> <span class="mut">(<?= count($t['guests']) + 2 ?> aan tafel)</span><br>
+        <p><strong><?= h(host_label($hr)) ?></strong> <span class="mut">(<?= count($t['guests']) + 2 ?> aan tafel, max. <?= (int)($it['size'] ?? 6) ?>)</span><br>
         <?php foreach ($t['guests'] as $g): $d = person_diet($byId, $g); ?>
           <?= h(person_name($byId, $g)) ?><?= $d !== '' ? ' <span class="mut">– ' . h($d) . '</span>' : '' ?><br>
         <?php endforeach; ?></p>

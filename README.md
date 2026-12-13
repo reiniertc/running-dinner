@@ -116,7 +116,8 @@ Gebruik `-u www-data`, anders ontstaan bestanden in het datavolume die Apache ni
 
 - Elk kookduo verzorgt één programmaonderdeel thuis; bij de overige tafelrondes zijn beide personen los gast, **aan verschillende tafels** (instelling "partners splitsen").
 - **Gezamenlijke onderdelen** (bijv. aperitief, borrel): verzorgd door de vast ingedeelde duo's, anders door één duo met die voorkeur, anders op de locatie uit de instellingen. Er blijven altijd genoeg duo's over voor de tafelrondes.
-- **Tafelrondes**: de overige kookduo's worden gelijk verdeeld (vast > voorkeur > willekeurig).
+- **Tafelrondes**: per ronde is "max. aan tafel" instelbaar (standaard 6, inclusief het kokende duo, dus 4 gasten). Elke ronde krijgt minimaal ⌈deelnemers ÷ max⌉ kookduo's; extra duo's gaan naar de ronde met de minste tafels. Toewijzing: vast > voorkeur > willekeurig. Past het niet, dan meldt het beheer hoeveel kookduo's ontbreken.
+- Vuistregel bij max. 6 en drie tafelrondes: het aantal kookduo's moet deelbaar zijn door 3 en iedereen kookt. Bij 18 duo's ontmoet niemand elkaar twee keer.
 - Duo's met rol "alleen gast" verzorgen niets.
 - Simulated annealing minimaliseert herhaalde ontmoetingen aan tafel; meerdere herstarts, beste wint. Een seed maakt de uitkomst reproduceerbaar.
 - Het beheerscherm toont het aantal paren dat elkaar vaker dan één keer treft en het theoretische minimum voor de tafelindeling. Grote tafels geven onvermijdelijk herhalingen.

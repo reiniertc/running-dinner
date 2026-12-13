@@ -18,9 +18,9 @@ function default_program(): array
 {
     return [
         ['id' => 'aperitief', 'name' => 'Aperitief',          'time' => '19:00', 'mode' => 'samen',  'location' => ''],
-        ['id' => 'voor',      'name' => 'Voorgerecht',        'time' => '19:30', 'mode' => 'tafels', 'location' => ''],
-        ['id' => 'hoofd',     'name' => 'Hoofdgerecht',       'time' => '20:30', 'mode' => 'tafels', 'location' => ''],
-        ['id' => 'na',        'name' => 'Nagerecht',          'time' => '21:45', 'mode' => 'tafels', 'location' => ''],
+        ['id' => 'voor',      'name' => 'Voorgerecht',        'time' => '19:30', 'mode' => 'tafels', 'location' => '', 'size' => 6],
+        ['id' => 'hoofd',     'name' => 'Hoofdgerecht',       'time' => '20:30', 'mode' => 'tafels', 'location' => '', 'size' => 6],
+        ['id' => 'na',        'name' => 'Nagerecht',          'time' => '21:45', 'mode' => 'tafels', 'location' => '', 'size' => 6],
         ['id' => 'borrel',    'name' => 'Afsluitende borrel', 'time' => '22:30', 'mode' => 'samen',  'location' => ''],
     ];
 }
@@ -41,6 +41,8 @@ function normalize_settings(array $c): array
         $c['end_time'] = $p['einde'] ?? $c['end_time'];
     }
     unset($c['aperitief_location'], $c['borrel_location']);
+    foreach ($c['program'] as &$it) $it['size'] = max(3, min(20, (int)($it['size'] ?? 6)));
+    unset($it);
     return $c;
 }
 
@@ -471,7 +473,7 @@ nav a{margin-right:14px;color:var(--acc);font-weight:600}pre{white-space:pre-wra
 .inline{display:inline}.scroll{overflow-x:auto}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
 fieldset{border:1px solid var(--line);border-radius:8px;padding:6px 14px 14px;margin:14px 0}legend{font-weight:700;padding:0 6px}
-.prog-grid{display:grid;grid-template-columns:2fr 1fr 2fr;gap:10px}@media(max-width:560px){.prog-grid{grid-template-columns:1fr}}.prog-row{margin:10px 0;padding:6px 14px 10px}
+.prog-grid{display:grid;grid-template-columns:2fr 1fr 2fr 1fr;gap:10px}input[type=number]{width:100%;padding:9px 10px;border:1px solid #cfccc3;border-radius:6px;font:inherit}@media(max-width:560px){.prog-grid{grid-template-columns:1fr}}.prog-row{margin:10px 0;padding:6px 14px 10px}
 CSS;
     if ($bg) $css .= "\nbody{background:#2b2b2b url('bg.php') center/cover fixed}main{background:rgba(250,250,247,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-radius:14px;margin:24px auto 40px;box-shadow:0 8px 30px rgba(0,0,0,.25)}.card{background:rgba(255,255,255,.62)}input[type=text],input[type=tel],select,textarea{background:rgba(255,255,255,.85)}";
     echo '<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'

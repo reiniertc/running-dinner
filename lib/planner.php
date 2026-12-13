@@ -45,8 +45,16 @@ function plan_run(array $regs, array $program, array $opt = []): array
     foreach ($cooks as $i) if (isset($items[$regs[$i]['course']])) $fixed[$i] = $regs[$i]['course'];
     $fixedSamen = array_filter($fixed, fn($c) => $items[$c]['mode'] === 'samen');
     $tableHostsPossible = count($cooks) - count($fixedSamen);
-    if ($tableHostsPossible < count($tableIds)) {
-        return ['error' => 'Te weinig kookduo\'s voor de tafelrondes: ' . $tableHostsPossible . ' beschikbaar, ' . count($tableIds) . ' nodig (minimaal één per ronde).'];
+    // minimaal aantal kookduo's per tafelronde: iedereen moet aan tafel passen (max. aan tafel incl. kokers)
+    $min = [];
+    foreach ($tableIds as $tid) $min[$tid] = max(1, (int)ceil($P / max(3, (int)($items[$tid]['size'] ?? 6))));
+    $fixedTable = array_count_values(array_filter($fixed, fn($c) => $items[$c]['mode'] === 'tafels'));
+    $need = 0;
+    foreach ($min as $tid => $mn) $need += max($mn, $fixedTable[$tid] ?? 0);
+    if ($tableHostsPossible < $need) {
+        $detail = implode(', ', array_map(fn($tid) => $items[$tid]['name'] . ' ' . $min[$tid], $tableIds));
+        return ['error' => "Te weinig kookduo's: met $P deelnemers zijn minimaal $need kookduo's voor de tafelrondes nodig ($detail), er zijn er $tableHostsPossible beschikbaar. "
+            . 'Verhoog "max. aan tafel", verwijder een tafelronde, of zet duo\'s van "alleen gast" op "kookt".'];
     }
 
     $WP = 1000;
@@ -59,13 +67,15 @@ function plan_run(array $regs, array $program, array $opt = []): array
             if (in_array($sid, $courseOf, true)) continue;
             $cand = array_values(array_filter($cooks, fn($i) => !isset($courseOf[$i]) && $regs[$i]['course_pref'] === $sid));
             $tableCapable = count(array_filter($cooks, fn($i) => !isset($courseOf[$i]) || $items[$courseOf[$i]]['mode'] === 'tafels'));
-            if ($cand && $tableCapable - 1 >= count($tableIds)) $courseOf[$cand[mt_rand(0, count($cand) - 1)]] = $sid;
+            if ($cand && $tableCapable - 1 >= $need) $courseOf[$cand[mt_rand(0, count($cand) - 1)]] = $sid;
         }
         $free = array_values(array_filter($cooks, fn($i) => !isset($courseOf[$i])));
         $K = count($free) + count(array_filter($courseOf, fn($c) => $items[$c]['mode'] === 'tafels'));
-        $T = count($tableIds);
+        // capaciteit: eerst het minimum (en vaste indelingen), rest bij de ronde met de minste tafels
         $cap = [];
-        foreach ($tableIds as $k => $tid) $cap[$tid] = intdiv($K, $T) + ($k < $K % $T ? 1 : 0);
+        foreach ($tableIds as $tid) $cap[$tid] = max($min[$tid], $fixedTable[$tid] ?? 0);
+        for ($x = array_sum($cap); $x < $K; $x++) { asort($cap); $cap[array_key_first($cap)]++; }
+        $cap = array_merge(array_flip($tableIds), $cap);
         $left = $cap;
         foreach ($courseOf as $c) if (isset($left[$c])) $left[$c]--;
         foreach ($left as $c => $l) if ($l < 0) return ['error' => 'Te veel duo\'s vast ingedeeld op ' . $items[$c]['name'] . '.'];

@@ -3,7 +3,9 @@
 services:
   running-dinner:
     build: .
-    image: running-dinner:latest
+    image: running-dinner:local
+    # Altijd lokaal bouwen, nooit van een registry halen (ook niet bij "Re-pull image" in Portainer)
+    pull_policy: build
     container_name: running-dinner
     restart: unless-stopped
     ports:

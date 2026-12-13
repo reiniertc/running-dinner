@@ -35,7 +35,7 @@ Open `http://<host>:8087/admin.php`, vul de installatiecode en de instellingen i
 | Compose path | `docker-compose.yml` |
 | Environment variables | `RD_DATA_PATH` = vaste map voor de data (bijv. `/volume1/docker-data/running-dinner`), optioneel `RD_PORT` (standaard 8087) |
 
-De installatiecode staat daarna in Containers → running-dinner → Logs. Updates: stack → *Pull and redeploy* (met *Re-pull image and redeploy*).
+De installatiecode staat daarna in Containers → running-dinner → Logs. Updates: stack → *Pull and redeploy*. Door `pull_policy: build` bouwt Portainer het image steeds opnieuw uit de laatste code, ook als *Re-pull image* aan staat.
 
 **Achter een reverse proxy** (Synology, nginx, Traefik): zet HTTPS op de proxy en stuur door naar poort 8087. `X-Forwarded-For` wordt standaard vertrouwd vanaf privé-netwerken; beperk dat met `RD_TRUSTED_PROXIES` (komma-gescheiden IP's/CIDR's).
 

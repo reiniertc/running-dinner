@@ -1,0 +1,14 @@
+services:
+  running-dinner:
+    build: .
+    image: running-dinner:latest
+    container_name: running-dinner
+    restart: unless-stopped
+    ports:
+      - "8087:80"
+    environment:
+      - TZ=Europe/Amsterdam
+      # Optioneel: proxies waarvan X-Forwarded-For vertrouwd wordt (standaard alle privé-netwerken)
+      # - RD_TRUSTED_PROXIES=127.0.0.1,172.16.0.0/12
+    volumes:
+      - ./data:/var/www/data

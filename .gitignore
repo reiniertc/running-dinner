@@ -1,0 +1,4 @@
+data/*
+!data/.gitkeep
+*.sqlite
+.DS_Store

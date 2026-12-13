@@ -238,15 +238,15 @@ ob_start();
       <div class="grid2">
         <div><label for="name1">Naam deelnemer 1</label><input type="text" id="name1" name="name1" maxlength="60" required autocomplete="name" autocapitalize="words" enterkeyhint="next" value="<?= h($values['name1']) ?>"<?= $dis ?>></div>
         <div><label for="name2">Naam deelnemer 2</label><input type="text" id="name2" name="name2" maxlength="60" required autocomplete="off" autocapitalize="words" enterkeyhint="next" value="<?= h($values['name2']) ?>"<?= $dis ?>></div>
-        <div><label for="phone1">Mobiel deelnemer 1 <span class="hint">(voor de appgroep)</span></label><input type="tel" id="phone1" name="phone1" maxlength="20" inputmode="tel" autocomplete="tel" enterkeyhint="next" value="<?= h($values['phone1']) ?>"<?= $dis ?>></div>
-        <div><label for="phone2">Mobiel deelnemer 2 <span class="hint">(voor de appgroep)</span></label><input type="tel" id="phone2" name="phone2" maxlength="20" inputmode="tel" autocomplete="off" enterkeyhint="next" value="<?= h($values['phone2']) ?>"<?= $dis ?>></div>
+        <div><label for="phone1">Mobiel <span class="who" data-who="1"><?= h(trim((string)$values['name1']) !== '' ? (string)$values['name1'] : 'deelnemer 1') ?></span> <span class="hint">(voor de appgroep)</span></label><input type="tel" id="phone1" name="phone1" maxlength="20" inputmode="tel" autocomplete="tel" enterkeyhint="next" value="<?= h($values['phone1']) ?>"<?= $dis ?>></div>
+        <div><label for="phone2">Mobiel <span class="who" data-who="2"><?= h(trim((string)$values['name2']) !== '' ? (string)$values['name2'] : 'deelnemer 2') ?></span> <span class="hint">(voor de appgroep)</span></label><input type="tel" id="phone2" name="phone2" maxlength="20" inputmode="tel" autocomplete="off" enterkeyhint="next" value="<?= h($values['phone2']) ?>"<?= $dis ?>></div>
       </div>
 
       <h3>Eten en wensen</h3>
       <p class="hint">Dieetwensen per persoon: jullie zitten als gast aan verschillende tafels. De koks zien alleen de wensen, niet van wie ze zijn.</p>
       <div class="grid2">
-        <div><label for="diet1">Dieetwensen deelnemer 1</label><input type="text" id="diet1" name="diet1" maxlength="300" enterkeyhint="next" placeholder="bijv. vegetarisch, geen noten" value="<?= h($values['diet1']) ?>"<?= $dis ?>></div>
-        <div><label for="diet2">Dieetwensen deelnemer 2</label><input type="text" id="diet2" name="diet2" maxlength="300" enterkeyhint="next" value="<?= h($values['diet2']) ?>"<?= $dis ?>></div>
+        <div><label for="diet1">Dieetwensen <span class="who" data-who="1"><?= h(trim((string)$values['name1']) !== '' ? (string)$values['name1'] : 'deelnemer 1') ?></span></label><input type="text" id="diet1" name="diet1" maxlength="300" enterkeyhint="next" placeholder="bijv. vegetarisch, geen noten" value="<?= h($values['diet1']) ?>"<?= $dis ?>></div>
+        <div><label for="diet2">Dieetwensen <span class="who" data-who="2"><?= h(trim((string)$values['name2']) !== '' ? (string)$values['name2'] : 'deelnemer 2') ?></span></label><input type="text" id="diet2" name="diet2" maxlength="300" enterkeyhint="next" value="<?= h($values['diet2']) ?>"<?= $dis ?>></div>
       </div>
       <?php if (cfg('course_pref')): ?>
         <label for="course_pref">Voorkeur voor wat jullie verzorgen <span class="hint">(we houden er rekening mee waar het kan)</span></label>
@@ -271,6 +271,14 @@ ob_start();
 <footer><?= h((string)(cfg('contact') ?? '')) ?></footer>
 
 <script nonce="<?= h($nonce) ?>">
+(function () {
+  ['1', '2'].forEach(function (n) {
+    var input = document.getElementById('name' + n); if (!input) return;
+    var spans = document.querySelectorAll('.who[data-who="' + n + '"]');
+    function upd() { var v = input.value.trim(); spans.forEach(function (s) { s.textContent = v || ('deelnemer ' + n); }); }
+    input.addEventListener('input', upd); upd();
+  });
+})();
 (function () {
   var el = document.getElementById('cd'); if (!el) return;
   var end = +el.dataset.end * 1000, b = el.querySelectorAll('b');

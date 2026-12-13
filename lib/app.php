@@ -102,6 +102,8 @@ function settings_defaults(): array
         'program'            => default_program(),
         'end_time'           => '23:15',
         'show_program'       => true,
+        'program_title'      => 'Het programma',
+        'program_lead'       => 'Op de avond zelf lees je in de appgroep steeds tien minuten van tevoren waar je verwacht wordt.',
         'features_title'     => 'Eten doe je het beste samen',
         'features_lead'      => 'Elk kookduo verzorgt één onderdeel van de avond bij zich thuis. De rest van de avond schuif je zelf ergens anders aan, steeds bij andere buren.',
         'features'           => default_features(),

@@ -145,6 +145,8 @@ function settings_form(array $s, bool $install, string $action, string $nonce): 
         . '<p><button type="button" class="small sec add-row" data-tpl="prog-tpl" data-target="prog-rows" data-next="' . count($prog) . '">+ Onderdeel toevoegen</button></p>'
         . '<div class="row"><div><label>Einde van de avond</label><input type="time" name="end_time" required value="' . $v('end_time') . '"></div></div>'
         . '<label><input type="checkbox" name="show_program" value="1"' . ($s['show_program'] ? ' checked' : '') . '> <span class="hint">Programma tonen op de inschrijfpagina</span></label>'
+        . '<label>Kop boven het programma</label><input type="text" name="program_title" maxlength="80" value="' . $v('program_title') . '">'
+        . '<label>Tekst boven het programma <span class="hint">(leeg = geen tekst)</span></label><textarea name="program_lead" maxlength="600" rows="2">' . $v('program_lead') . '</textarea>'
         . '<label><input type="checkbox" name="course_pref" value="1"' . ($s['course_pref'] ? ' checked' : '') . '> <span class="hint">Deelnemers kunnen een voorkeur opgeven voor het onderdeel dat ze verzorgen</span></label>'
         . '<label><input type="checkbox" name="split_partners" value="1"' . ($s['split_partners'] ? ' checked' : '') . '> <span class="hint">Partners als gast steeds aan verschillende tafels</span></label>'
         . '</fieldset>';
@@ -208,6 +210,8 @@ function settings_apply(array $in, array $files, array $cur, bool $install): arr
     $s['contact'] = $txt('contact', 200);
     $s['intro'] = mb_substr(trim((string)($in['intro'] ?? '')), 0, 2000);
     $s['show_program'] = !empty($in['show_program']);
+    $s['program_title'] = $txt('program_title', 80);
+    $s['program_lead'] = mb_substr(trim((string)($in['program_lead'] ?? '')), 0, 600);
     $s['features_title'] = $txt('features_title', 80);
     $s['features_lead'] = mb_substr(trim((string)($in['features_lead'] ?? '')), 0, 600);
     $feats = [];

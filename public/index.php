@@ -198,8 +198,8 @@ ob_start();
 <?php if (cfg('show_program')): ?>
 <section class="center">
   <div class="wrap">
-    <h2 class="title">Het programma</h2>
-    <p class="lead2">Op de avond zelf lees je in de appgroep steeds tien minuten van tevoren waar je verwacht wordt.</p>
+    <?php if (trim((string)cfg('program_title')) !== ''): ?><h2 class="title"><?= h(fill_placeholders((string)cfg('program_title'))) ?></h2><?php endif; ?>
+    <?php if (trim((string)cfg('program_lead')) !== ''): ?><p class="lead2"><?= nl2br(h(fill_placeholders((string)cfg('program_lead')))) ?></p><?php endif; ?>
     <div class="timeline">
       <?php foreach (program_rows() as [$t, $what, $where]): ?>
         <div class="step"><div class="t"><?= h($t) ?></div><div class="left"><h3><?= h($what) ?></h3><p><?= h($where) ?></p></div></div>

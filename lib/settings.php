@@ -124,13 +124,15 @@ function settings_form(array $s, bool $install, string $action, string $nonce): 
 
     $row = function ($i, array $it): string {
         $sel = fn($m) => ($it['mode'] ?? 'tafels') === $m ? ' selected' : '';
+        $samen = ($it['mode'] ?? 'tafels') === 'samen';
+        $size = (int)($it['size'] ?? 0) >= 3 ? (int)$it['size'] : 6;   // gezamenlijk heeft intern 0: toon een geldige standaard
         return '<div class="prog-row card">'
             . '<input type="hidden" name="program[' . $i . '][id]" value="' . h((string)($it['id'] ?? '')) . '">'
             . '<div class="prog-grid">'
             . '<div><label>Naam</label><input type="text" name="program[' . $i . '][name]" maxlength="40" value="' . h((string)($it['name'] ?? '')) . '"></div>'
             . '<div><label>Tijd</label><input type="time" name="program[' . $i . '][time]" value="' . h((string)($it['time'] ?? '')) . '"></div>'
             . '<div><label>Soort</label><select name="program[' . $i . '][mode]" class="mode-select"><option value="tafels"' . $sel('tafels') . '>Aan tafels (verdeeld)</option><option value="samen"' . $sel('samen') . '>Gezamenlijk (één adres)</option></select></div>'
-            . '<div class="size-field"' . (($it['mode'] ?? 'tafels') === 'samen' ? ' hidden' : '') . '><label>Max. aan tafel <span class="hint">(incl. kokers)</span></label><input type="number" min="3" max="20" name="program[' . $i . '][size]" value="' . (int)($it['size'] ?? 6) . '"></div>'
+            . '<div class="size-field"' . ($samen ? ' hidden' : '') . '><label>Max. aan tafel <span class="hint">(incl. kokers)</span></label><input type="number" min="3" max="20" name="program[' . $i . '][size]" value="' . $size . '"' . ($samen ? ' disabled' : '') . '></div>'
             . '</div>'
             . '<label>Locatie <span class="hint">(alleen bij gezamenlijk, als geen kookduo dit verzorgt; bijv. "bij Anna en Bram op Eikenlaan 1")</span></label>'
             . '<input type="text" name="program[' . $i . '][location]" maxlength="150" value="' . h((string)($it['location'] ?? '')) . '">'
@@ -175,7 +177,8 @@ function settings_form(array $s, bool $install, string $action, string $nonce): 
         . 'var t=document.getElementById(b.dataset.tpl).innerHTML.split("__i__").join(String(n));'
         . 'document.getElementById(b.dataset.target).insertAdjacentHTML("beforeend",t);b.dataset.next=n+1;});});'
         . 'document.addEventListener("change",function(e){if(!e.target.classList.contains("mode-select"))return;'
-        . 'var f=e.target.closest(".prog-row").querySelector(".size-field");if(f)f.hidden=e.target.value==="samen";});</script>';
+        . 'var f=e.target.closest(".prog-row").querySelector(".size-field");if(!f)return;var on=e.target.value==="samen";'
+        . 'f.hidden=on;f.querySelector("input").disabled=on;});</script>';
 
     $o .= '<fieldset><legend>Achtergrondafbeelding</legend><p class="hint">JPEG of PNG, max. 5 MB. Locatie- en cameragegevens worden verwijderd.</p>'
         . '<input type="file" name="background" accept="image/jpeg,image/png">'

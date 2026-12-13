@@ -129,15 +129,15 @@ function settings_form(array $s, bool $install, string $action, string $nonce): 
             . '<div class="prog-grid">'
             . '<div><label>Naam</label><input type="text" name="program[' . $i . '][name]" maxlength="40" value="' . h((string)($it['name'] ?? '')) . '"></div>'
             . '<div><label>Tijd</label><input type="time" name="program[' . $i . '][time]" value="' . h((string)($it['time'] ?? '')) . '"></div>'
-            . '<div><label>Soort</label><select name="program[' . $i . '][mode]"><option value="tafels"' . $sel('tafels') . '>Aan tafels (verdeeld)</option><option value="samen"' . $sel('samen') . '>Gezamenlijk (één adres)</option></select></div>'
-            . '<div><label>Max. aan tafel <span class="hint">(incl. kokers)</span></label><input type="number" min="3" max="20" name="program[' . $i . '][size]" value="' . (int)($it['size'] ?? 6) . '"></div>'
+            . '<div><label>Soort</label><select name="program[' . $i . '][mode]" class="mode-select"><option value="tafels"' . $sel('tafels') . '>Aan tafels (verdeeld)</option><option value="samen"' . $sel('samen') . '>Gezamenlijk (één adres)</option></select></div>'
+            . '<div class="size-field"' . (($it['mode'] ?? 'tafels') === 'samen' ? ' hidden' : '') . '><label>Max. aan tafel <span class="hint">(incl. kokers)</span></label><input type="number" min="3" max="20" name="program[' . $i . '][size]" value="' . (int)($it['size'] ?? 6) . '"></div>'
             . '</div>'
             . '<label>Locatie <span class="hint">(alleen bij gezamenlijk, als geen kookduo dit verzorgt; bijv. "bij Anna en Bram op Eikenlaan 1")</span></label>'
             . '<input type="text" name="program[' . $i . '][location]" maxlength="150" value="' . h((string)($it['location'] ?? '')) . '">'
             . '<label class="hint"><input type="checkbox" name="program[' . $i . '][remove]" value="1"> verwijderen</label>'
             . '</div>';
     };
-    $o .= '<fieldset><legend>Programma</legend><p class="hint">Onderdelen worden bij opslaan op tijd gesorteerd. "Max. aan tafel" geldt voor tafelrondes en telt het kokende duo mee: bij 6 ontvangt een duo 4 gasten. "Aan tafels": deelnemers worden verdeeld over kookduo\'s. "Gezamenlijk": iedereen op één adres, verzorgd door een kookduo of op de opgegeven locatie.</p>'
+    $o .= '<fieldset><legend>Programma</legend><p class="hint">Onderdelen worden bij opslaan op tijd gesorteerd. "Max. aan tafel" geldt alleen voor tafelrondes en telt het kokende duo mee: bij 6 ontvangt een duo 4 gasten. Bij een gezamenlijk onderdeel is iedereen tegelijk op één adres, zonder maximum. "Aan tafels": deelnemers worden verdeeld over kookduo\'s. "Gezamenlijk": iedereen op één adres, verzorgd door een kookduo of op de opgegeven locatie.</p>'
         . '<div id="prog-rows">';
     $prog = array_values($s['program']);
     foreach ($prog as $i => $it) $o .= $row($i, $it);
@@ -171,7 +171,9 @@ function settings_form(array $s, bool $install, string $action, string $nonce): 
         . '</fieldset>'
         . '<script nonce="' . h($nonce) . '">document.querySelectorAll(".add-row").forEach(function(b){b.addEventListener("click",function(){var n=+b.dataset.next;'
         . 'var t=document.getElementById(b.dataset.tpl).innerHTML.split("__i__").join(String(n));'
-        . 'document.getElementById(b.dataset.target).insertAdjacentHTML("beforeend",t);b.dataset.next=n+1;});});</script>';
+        . 'document.getElementById(b.dataset.target).insertAdjacentHTML("beforeend",t);b.dataset.next=n+1;});});'
+        . 'document.addEventListener("change",function(e){if(!e.target.classList.contains("mode-select"))return;'
+        . 'var f=e.target.closest(".prog-row").querySelector(".size-field");if(f)f.hidden=e.target.value==="samen";});</script>';
 
     $o .= '<fieldset><legend>Achtergrondafbeelding</legend><p class="hint">JPEG of PNG, max. 5 MB. Locatie- en cameragegevens worden verwijderd.</p>'
         . '<input type="file" name="background" accept="image/jpeg,image/png">'
@@ -249,7 +251,10 @@ function settings_apply(array $in, array $files, array $cur, bool $install): arr
                    'mode' => ($row['mode'] ?? '') === 'samen' ? 'samen' : 'tafels',
                    'location' => mb_substr(trim((string)($row['location'] ?? '')), 0, 150),
                    'size' => (int)($row['size'] ?? 6)];
-        if ($prog[count($prog) - 1]['size'] < 3 || $prog[count($prog) - 1]['size'] > 20) { $err[] = "Max. aan tafel bij $name: tussen 3 en 20."; }
+        $last = &$prog[count($prog) - 1];
+        if ($last['mode'] === 'samen') $last['size'] = 0;           // gezamenlijk: iedereen op één adres, geen maximum
+        elseif ($last['size'] < 3 || $last['size'] > 20) $err[] = "Max. aan tafel bij $name: tussen 3 en 20.";
+        unset($last);
     }
     usort($prog, fn($a, $b) => strcmp($a['time'], $b['time']));
     $times = array_column($prog, 'time');

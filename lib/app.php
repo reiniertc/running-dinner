@@ -17,11 +17,11 @@ date_default_timezone_set(getenv('TZ') ?: 'Europe/Amsterdam');
 function default_program(): array
 {
     return [
-        ['id' => 'aperitief', 'name' => 'Aperitief',          'time' => '19:00', 'mode' => 'samen',  'location' => ''],
+        ['id' => 'aperitief', 'name' => 'Aperitief',          'time' => '19:00', 'mode' => 'samen',  'location' => '', 'size' => 0],
         ['id' => 'voor',      'name' => 'Voorgerecht',        'time' => '19:30', 'mode' => 'tafels', 'location' => '', 'size' => 6],
         ['id' => 'hoofd',     'name' => 'Hoofdgerecht',       'time' => '20:30', 'mode' => 'tafels', 'location' => '', 'size' => 6],
         ['id' => 'na',        'name' => 'Nagerecht',          'time' => '21:45', 'mode' => 'tafels', 'location' => '', 'size' => 6],
-        ['id' => 'borrel',    'name' => 'Afsluitende borrel', 'time' => '22:30', 'mode' => 'samen',  'location' => ''],
+        ['id' => 'borrel',    'name' => 'Afsluitende borrel', 'time' => '22:30', 'mode' => 'samen',  'location' => '', 'size' => 0],
     ];
 }
 
@@ -64,7 +64,7 @@ function normalize_settings(array $c): array
         $c['end_time'] = $p['einde'] ?? $c['end_time'];
     }
     unset($c['aperitief_location'], $c['borrel_location']);
-    foreach ($c['program'] as &$it) $it['size'] = max(3, min(20, (int)($it['size'] ?? 6)));
+    foreach ($c['program'] as &$it) $it['size'] = $it['mode'] === 'samen' ? 0 : max(3, min(20, (int)($it['size'] ?? 6)));
     unset($it);
     return $c;
 }
@@ -504,7 +504,7 @@ table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--li
 .prog td:first-child{width:80px;font-variant-numeric:tabular-nums;font-weight:600}
 .hp{position:absolute;left:-9999px}.mut{color:var(--mut)}code,.mono{font-family:ui-monospace,Menlo,monospace;font-size:.9em;word-break:break-all}
 nav a{margin-right:14px;color:var(--acc);font-weight:600}pre{white-space:pre-wrap;background:#f4f3ee;padding:12px;border-radius:6px}
-.inline{display:inline}.scroll{overflow-x:auto}
+[hidden]{display:none!important}.inline{display:inline}.scroll{overflow-x:auto}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
 fieldset{border:1px solid var(--line);border-radius:8px;padding:6px 14px 14px;margin:14px 0}legend{font-weight:700;padding:0 6px}
 .prog-grid{display:grid;grid-template-columns:2fr 1fr 2fr 1fr;gap:10px}input[type=number]{width:100%;padding:9px 10px;border:1px solid #cfccc3;border-radius:6px;font:inherit}@media(max-width:560px){.prog-grid{grid-template-columns:1fr}}.prog-row{margin:10px 0;padding:6px 14px 10px}
